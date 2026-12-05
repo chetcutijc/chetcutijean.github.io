@@ -238,8 +238,8 @@ const SCHEDULES = [
            'Variomatic belt and rollers: check, replace if worn', 'Air filter: clean or replace', 'Valve clearance check',
            'Brakes, tyres, wheel and steering bearings', 'Cables, throttle, lights, idle speed'],
     major: [] },
-  { match: /honda|transalp|xl650/i, unit: 'km', first: 0, every: 6000, months: 6,
-    source: 'Honda XL600/650V Transalp workshop schedule: every 6,000 km or 6 months; 12,000 km or 12 months; 2-yearly fluids',
+  { match: /honda|transalp|xl650/i, unit: 'mi', first: 0, every: 4000, months: 6,
+    source: 'Haynes XL600/650V Transalp schedule: every 4,000 mi (6,000 km) or 6 months; every 8,000 mi (12,000 km) or 12 months; 2-yearly fluids. Oil 10W-40, 2.2 L; brake fluid DOT 4',
     base: ['Engine oil change', 'Drive chain: clean, adjust, lubricate', 'Brake pads and fluid level', 'Spark plugs: inspect',
            'Tyres, cables, lights, side stand'],
     major: ['Oil filter', 'Spark plugs: replace', 'Valve clearances: check and adjust', 'Air filter: clean or replace', 'Cooling system check'],
@@ -267,11 +267,14 @@ function estimateService(v) {
   const first = pts[0], spanDays = daysUntil(cur.d) - daysUntil(first.d);
   const rate = spanDays >= 14 && cur.v > first.v ? (cur.v - first.v) / spanDays : null;   // per day
   const last = state.services.find(s => s.vehicle_id === v.id && /service|oil/i.test(s.title));
+  const conv = sch.unit === v.unit ? 1 : (sch.unit === 'km' ? 0.621371 : 1.609344);
+  const every = sch.every * conv, firstMark = sch.first * conv;
   let nextMark;
-  if (last && last.odometer != null) nextMark = +last.odometer + sch.every;
-  else { const n = Math.max(0, Math.floor((cur.v - sch.first) / sch.every) + 1); nextMark = cur.v < sch.first ? sch.first : sch.first + n * sch.every; }
-  const index = sch.first ? Math.round((nextMark - sch.first) / sch.every) : Math.round(nextMark / sch.every);
-  const isMajor = sch.major.length && index % 2 === 0 && index > 0;
+  if (last && last.odometer != null) nextMark = +last.odometer + every;
+  else { const n = Math.max(0, Math.floor((cur.v - firstMark) / every) + 1); nextMark = cur.v < firstMark ? firstMark : firstMark + n * every; }
+  const index = firstMark ? Math.round((nextMark - firstMark) / every) : Math.round(nextMark / every);
+  const monthsSince = last ? -daysUntil(last.date) / 30.4 : 0;
+  const isMajor = sch.major.length > 0 && ((index % 2 === 0 && index > 0) || monthsSince >= 2 * sch.months);
   const left = nextMark - cur.v;
   const byDist = rate ? addDays(cur.d, left / rate) : null;
   const byTime = last ? addMonths(last.date, sch.months) : null;
