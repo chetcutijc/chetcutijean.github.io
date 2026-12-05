@@ -303,7 +303,7 @@ function setTab(tab) {
 }
 
 async function refresh() {
-  try { await load(); } catch (e) { $('#globalErr').textContent = e.message; return; }
+  try { await load(); } catch (e) { $('#globalErr').textContent = 'Could not load your vehicles: ' + e.message + ' Pull down to reload.'; show('listView'); return; }
   $('#globalErr').textContent = '';
   if (state.current) { state.current = state.vehicles.find(v => v.id === state.current.id); renderDetail(); }
   else renderList();
