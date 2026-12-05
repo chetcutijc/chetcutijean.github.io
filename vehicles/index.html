@@ -136,6 +136,9 @@
       </form>
     </div>
 
+    <h2>Next service</h2>
+    <div class="card" id="nextService"></div>
+
     <h2>History</h2>
     <div class="card" id="history"></div>
   </div>
@@ -225,6 +228,92 @@ function dueStatus(s, vehicle) {
   return { level, text: parts.join(' or ') };
 }
 
+// ---------- service schedules (from owner's / workshop manuals) ----------
+// marks: first service at `first`, then every `every`; `months` = time limit since the last service.
+// `major` items are added at every second mark; `time` items are flagged once their age passes.
+const SCHEDULES = [
+  { match: /lambretta/i, unit: 'km', first: 1000, every: 3000, months: 12,
+    source: 'Lambretta V125 Special user manual: 1,000 km, then every 3,000 km (4,000 / 7,000 / 10,000 / 13,000) or yearly',
+    base: ['Engine oil (10W-30, 0.7 L) and oil strainer', 'Final transmission oil: check, change per manual chart (0.17 L)',
+           'Variomatic belt and rollers: check, replace if worn', 'Air filter: clean or replace', 'Valve clearance check',
+           'Brakes, tyres, wheel and steering bearings', 'Cables, throttle, lights, idle speed'],
+    major: [] },
+  { match: /honda|transalp|xl650/i, unit: 'km', first: 0, every: 6000, months: 6,
+    source: 'Honda XL600/650V Transalp workshop schedule: every 6,000 km or 6 months; 12,000 km or 12 months; 2-yearly fluids',
+    base: ['Engine oil change', 'Drive chain: clean, adjust, lubricate', 'Brake pads and fluid level', 'Spark plugs: inspect',
+           'Tyres, cables, lights, side stand'],
+    major: ['Oil filter', 'Spark plugs: replace', 'Valve clearances: check and adjust', 'Air filter: clean or replace', 'Cooling system check'],
+    time: [{ text: 'Brake fluid and coolant: replace', months: 24 }] },
+  { match: /land rover|series/i, unit: 'mi', first: 0, every: 3000, months: 12,
+    source: 'Land Rover Series IIA owner\'s manual: every 3,000 mi and 6,000 mi (12-month limit added for low annual mileage)',
+    base: ['Engine oil change', 'Oil-bath air cleaner: clean and refill', 'Gearbox, transfer box, axles and swivels: check oil levels',
+           'Distributor: lubricate, check points gap 0.35–0.40 mm', 'Carburettor slow-running check', 'Grease propshafts and steering joints'],
+    major: ['Oil filter element', 'Rocker cover and filler breather gauzes: clean', 'Tappets: check and adjust',
+            'Spark plugs: check or replace, gap 0.75–0.80 mm', 'Fan belt: check tension'] }
+];
+const scheduleFor = v => SCHEDULES.find(s => s.match.test(v.name));
+const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + Math.round(n)); return x.toLocaleDateString('en-CA'); };
+const addMonths = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setMonth(x.getMonth() + n); return x.toLocaleDateString('en-CA'); };
+
+function estimateService(v) {
+  const sch = scheduleFor(v);
+  if (!sch) return null;
+  const pts = [
+    ...state.readings.filter(x => x.vehicle_id === v.id).map(x => ({ v: +x.reading, d: x.date })),
+    ...state.services.filter(x => x.vehicle_id === v.id && x.odometer != null).map(x => ({ v: +x.odometer, d: x.date }))
+  ].sort((a, b) => a.d.localeCompare(b.d) || a.v - b.v);
+  if (!pts.length) return { sch, missing: true };
+  const cur = pts.reduce((a, b) => (b.v > a.v ? b : a));
+  const first = pts[0], spanDays = daysUntil(cur.d) - daysUntil(first.d);
+  const rate = spanDays >= 14 && cur.v > first.v ? (cur.v - first.v) / spanDays : null;   // per day
+  const last = state.services.find(s => s.vehicle_id === v.id && /service|oil/i.test(s.title));
+  let nextMark;
+  if (last && last.odometer != null) nextMark = +last.odometer + sch.every;
+  else { const n = Math.max(0, Math.floor((cur.v - sch.first) / sch.every) + 1); nextMark = cur.v < sch.first ? sch.first : sch.first + n * sch.every; }
+  const index = sch.first ? Math.round((nextMark - sch.first) / sch.every) : Math.round(nextMark / sch.every);
+  const isMajor = sch.major.length && index % 2 === 0 && index > 0;
+  const left = nextMark - cur.v;
+  const byDist = rate ? addDays(cur.d, left / rate) : null;
+  const byTime = last ? addMonths(last.date, sch.months) : null;
+  let date = null, basis = '';
+  if (byDist && byTime) { date = byDist < byTime ? byDist : byTime; basis = byDist < byTime ? 'distance' : 'time limit'; }
+  else if (byDist) { date = byDist; basis = 'distance'; }
+  else if (byTime) { date = byTime; basis = 'time limit'; }
+  const items = [...sch.base, ...(isMajor ? sch.major : [])];
+  (sch.time || []).forEach(t => items.push(t.text + ` (every ${t.months / 12} years)`));
+  return { sch, cur, rate, last, nextMark, left, date, basis, isMajor, items, needRate: !rate && !last };
+}
+
+function estimateHtml(v, est) {
+  if (!est) return '';
+  if (est.missing) return '<p class="small muted">Log a mileage reading to estimate the next service.</p>';
+  const u = v.unit, perMonth = est.rate ? fmtNum(est.rate * 30.4) + ' ' + u + '/month' : null;
+  const when = est.date ? `<b>${fmtDate(est.date)}</b> <span class="muted">(by ${est.basis})</span>` : '<span class="muted">date needs a second reading at least 2 weeks apart, or a logged service</span>';
+  const lvl = est.left <= 0 || (est.date && daysUntil(est.date) < 0) ? 'bad' : (est.date && daysUntil(est.date) <= 30) ? 'warn' : 'good';
+  return `<div class="item"><div class="row"><span><b>Next ${est.isMajor ? 'major ' : ''}service</b> at ${fmtNum(est.nextMark)} ${u}</span><span class="small ${lvl}">${est.left <= 0 ? fmtNum(-est.left) + ' ' + u + ' overdue' : 'in ' + fmtNum(est.left) + ' ' + u}</span></div>
+    <div class="small">Estimated: ${when}${perMonth ? ' · you ride ~' + perMonth : ''}</div>
+    <ul class="small" style="margin:.4rem 0 0 1.1rem">${est.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    <div class="small muted" style="margin-top:.4rem">${esc(est.sch.source)}</div>
+    ${est.date ? `<button class="link small" data-ics="${v.id}">Add to calendar (+ 1-month reminder)</button>` : ''}</div>`;
+}
+
+function icsFor(v, est) {
+  const d = s => s.replace(/-/g, ''), stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const remind = addMonths(est.date, -1), desc = est.items.join('\\n').replace(/,/g, '\\,');
+  const ev = (uid, day, title) => ['BEGIN:VEVENT', `UID:${uid}@jc-vehicles`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(day)}`, `DTEND;VALUE=DATE:${d(addDays(day, 1))}`, `SUMMARY:${title}`, `DESCRIPTION:${desc}`, 'END:VEVENT'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JC Projects//Vehicles//EN',
+    ...ev(`${v.id}-${est.nextMark}-due`, est.date, `${v.name}: service due (${fmtNum(est.nextMark)} ${v.unit})`),
+    ...ev(`${v.id}-${est.nextMark}-remind`, remind, `${v.name}: book service (due ${fmtDate(est.date)})`),
+    'END:VCALENDAR'].join('\r\n');
+}
+function downloadIcs(v) {
+  const est = estimateService(v); if (!est || !est.date) return;
+  const blob = new Blob([icsFor(v, est)], { type: 'text/calendar' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = v.name.replace(/[^A-Za-z0-9 ]/g, '').replace(/ +/g, '-') + '-service.ics'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
 // ---------- render ----------
 function renderList() {
   $('#title').textContent = 'Vehicles';
@@ -240,6 +329,7 @@ function renderList() {
       <div class="row"><div class="name">${esc(v.name)}</div>
         <div class="odo">${odo ? fmtNum(odo.v) + ' <span class="small muted">' + v.unit + '</span>' : '<span class="small muted">No mileage yet</span>'}</div></div>
       <div class="small muted">${last ? 'Last service: ' + esc(last.title) + ', ' + fmtDate(last.date) : 'No services logged'}</div>
+      ${(() => { const e = estimateService(v); return e && !e.missing ? `<div class="small" style="margin-top:.3rem">Next service: ${fmtNum(e.nextMark)} ${v.unit}${e.date ? ' · est. ' + fmtDate(e.date) : ''}</div>` : ''; })()}
       ${flags}
     </div>`;
   }).join('');
@@ -270,6 +360,8 @@ function renderDetail() {
   $('#dOdo').innerHTML = odo ? `${fmtNum(odo.v)} <span class="small muted">${v.unit}</span>` : '<span class="small muted">No mileage yet</span>';
   $('#dDue').innerHTML = dueItems(v.id).map(s => { const st = dueStatus(s, v); return `<span class="tag ${st.level}">${esc(s.title)}: ${esc(st.text)}</span>`; }).join('');
   document.querySelectorAll('.unit').forEach(el => el.textContent = v.unit);
+  $('#nextService').innerHTML = estimateHtml(v, estimateService(v)) || '<p class="small muted">No schedule for this vehicle.</p>';
+  document.querySelectorAll('[data-ics]').forEach(b => b.addEventListener('click', () => downloadIcs(v)));
   $('#titles').innerHTML = [...new Set(state.services.map(s => s.title))].map(t => `<option value="${esc(t)}">`).join('');
   $('#eName').value = v.name; $('#eDetails').value = v.details || ''; $('#eUnit').value = v.unit;
 
