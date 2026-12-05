@@ -81,7 +81,7 @@
   <div id="detailView" class="hidden">
     <button class="link small" id="back">← All vehicles</button>
     <div class="card" style="margin-top:.5rem">
-      <div class="row"><div><div class="name" id="dName"></div><div class="small muted" id="dDetails"></div></div><div class="odo" id="dOdo"></div></div>
+      <div class="row"><div><div class="name" id="dName"></div><div class="small muted" id="dDetails"></div></div><div style="text-align:right"><div class="odo" id="dOdo"></div><div class="small" id="dNext"></div><div class="small" id="dNextWhen"></div></div></div>
       <div id="dDue"></div>
     </div>
 
@@ -264,7 +264,11 @@ function estimateService(v) {
   ].sort((a, b) => a.d.localeCompare(b.d) || a.v - b.v);
   if (!pts.length) return { sch, missing: true };
   const cur = pts.reduce((a, b) => (b.v > a.v ? b : a));
-  const first = pts[0], spanDays = daysUntil(cur.d) - daysUntil(first.d);
+  // Rate from the last 12 months (current riding habits); fall back to full history if that window is too thin
+  const recent = pts.filter(p => daysUntil(p.d) >= -365 && p.v <= cur.v);
+  const recentSpan = recent.length ? daysUntil(cur.d) - daysUntil(recent[0].d) : 0;
+  const first = recent.length >= 2 && recentSpan >= 60 && cur.v > recent[0].v ? recent[0] : pts[0];
+  const spanDays = daysUntil(cur.d) - daysUntil(first.d);
   const rate = spanDays >= 14 && cur.v > first.v ? (cur.v - first.v) / spanDays : null;   // per day
   const last = state.services.find(s => s.vehicle_id === v.id && /service|oil/i.test(s.title));
   const conv = sch.unit === v.unit ? 1 : (sch.unit === 'km' ? 0.621371 : 1.609344);
@@ -287,13 +291,23 @@ function estimateService(v) {
   return { sch, cur, rate, last, nextMark, left, date, basis, isMajor, items, needRate: !rate && !last };
 }
 
+function nextSummary(v, est) {
+  if (!est || est.missing) return null;
+  const u = v.unit, days = est.date ? daysUntil(est.date) : null;
+  const distOver = est.left <= 0, timeOver = days != null && days < 0;
+  const dist = distOver ? `${fmtNum(-est.left)} ${u} overdue` : `in ${fmtNum(est.left)} ${u}`;
+  const when = days == null ? '' : timeOver ? `${-days} days overdue (${est.basis})` : `est. ${fmtDate(est.date)}`;
+  const lvl = distOver || timeOver ? 'bad' : (days != null && days <= 30) ? 'warn' : 'good';
+  return { dist, when, lvl, text: `Service ${dist}${when ? ' · ' + when : ''}` };
+}
+
 function estimateHtml(v, est) {
   if (!est) return '';
   if (est.missing) return '<p class="small muted">Log a mileage reading to estimate the next service.</p>';
   const u = v.unit, perMonth = est.rate ? fmtNum(est.rate * 30.4) + ' ' + u + '/month' : null;
   const when = est.date ? `<b>${fmtDate(est.date)}</b> <span class="muted">(by ${est.basis})</span>` : '<span class="muted">date needs a second reading at least 2 weeks apart, or a logged service</span>';
-  const lvl = est.left <= 0 || (est.date && daysUntil(est.date) < 0) ? 'bad' : (est.date && daysUntil(est.date) <= 30) ? 'warn' : 'good';
-  return `<div class="item"><div class="row"><span><b>Next ${est.isMajor ? 'major ' : ''}service</b> at ${fmtNum(est.nextMark)} ${u}</span><span class="small ${lvl}">${est.left <= 0 ? fmtNum(-est.left) + ' ' + u + ' overdue' : 'in ' + fmtNum(est.left) + ' ' + u}</span></div>
+  const sum = nextSummary(v, est), lvl = sum.lvl;
+  return `<div class="item"><div class="row"><span><b>Next ${est.isMajor ? 'major ' : ''}service</b> at ${fmtNum(est.nextMark)} ${u}</span><span class="small ${lvl}">${sum.dist}${est.date && daysUntil(est.date) < 0 ? ' · ' + (-daysUntil(est.date)) + ' days overdue' : ''}</span></div>
     <div class="small">Estimated: ${when}${perMonth ? ' · you ride ~' + perMonth : ''}</div>
     <ul class="small" style="margin:.4rem 0 0 1.1rem">${est.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
     <div class="small muted" style="margin-top:.4rem">${esc(est.sch.source)}</div>
@@ -332,7 +346,7 @@ function renderList() {
       <div class="row"><div class="name">${esc(v.name)}</div>
         <div class="odo">${odo ? fmtNum(odo.v) + ' <span class="small muted">' + v.unit + '</span>' : '<span class="small muted">No mileage yet</span>'}</div></div>
       <div class="small muted">${last ? 'Last service: ' + esc(last.title) + ', ' + fmtDate(last.date) : 'No services logged'}</div>
-      ${(() => { const e = estimateService(v); return e && !e.missing ? `<div class="small" style="margin-top:.3rem">Next service: ${fmtNum(e.nextMark)} ${v.unit}${e.date ? ' · est. ' + fmtDate(e.date) : ''}</div>` : ''; })()}
+      ${(() => { const e = estimateService(v); const n = nextSummary(v, e); return n ? `<div class="small ${n.lvl}" style="margin-top:.3rem">${esc(n.text)}</div>` : ''; })()}
       ${flags}
     </div>`;
   }).join('');
@@ -362,6 +376,11 @@ function renderDetail() {
   const odo = currentOdo(v.id);
   $('#dOdo').innerHTML = odo ? `${fmtNum(odo.v)} <span class="small muted">${v.unit}</span>` : '<span class="small muted">No mileage yet</span>';
   $('#dDue').innerHTML = dueItems(v.id).map(s => { const st = dueStatus(s, v); return `<span class="tag ${st.level}">${esc(s.title)}: ${esc(st.text)}</span>`; }).join('');
+  const sum = nextSummary(v, estimateService(v));
+  $('#dNext').className = 'small ' + (sum ? sum.lvl : '');
+  $('#dNext').textContent = sum ? 'Service ' + sum.dist : '';
+  $('#dNextWhen').className = 'small ' + (sum ? sum.lvl : '');
+  $('#dNextWhen').textContent = sum ? sum.when : '';
   document.querySelectorAll('.unit').forEach(el => el.textContent = v.unit);
   $('#nextService').innerHTML = estimateHtml(v, estimateService(v)) || '<p class="small muted">No schedule for this vehicle.</p>';
   document.querySelectorAll('[data-ics]').forEach(b => b.addEventListener('click', () => downloadIcs(v)));
