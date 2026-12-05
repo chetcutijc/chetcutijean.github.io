@@ -12,194 +12,126 @@
   <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%231a1a1a' width='180' height='180' rx='39'/><text x='90' y='130' font-size='80' font-family='system-ui' text-anchor='middle'>🏊🚴✈️</text></svg>">
   <title>Jean's Projects</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-      background: #0f0f0f;
-      color: #e0e0e0;
-      line-height: 1.6;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f0f; color: #e0e0e0; line-height: 1.5; min-height: 100vh;
+      padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem 3rem;
     }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { margin: 1rem 0 1.25rem; }
+    h1 { font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; color: #fff; }
+    .subtitle { color: #888; font-size: 0.95rem; }
 
-    .container {
-      max-width: 900px;
-      width: 100%;
-    }
+    .chips { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; margin-bottom: 1.5rem; scrollbar-width: none; position: sticky; top: 0; background: #0f0f0f; padding-top: 0.5rem; z-index: 2; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; border: 1px solid #333; background: #1a1a1a; color: #ccc; border-radius: 999px; padding: 0.4rem 0.9rem; font-size: 0.9rem; cursor: pointer; font-family: inherit; }
+    .chip[aria-pressed="true"] { background: #e0e0e0; color: #111; border-color: #e0e0e0; }
 
-    header {
-      text-align: center;
-      margin-bottom: 3rem;
-    }
-
-    h1 {
-      font-size: 2.5rem;
-      font-weight: 600;
-      margin-bottom: 0.5rem;
-      letter-spacing: -0.02em;
-      color: #ffffff;
-    }
-
-    .subtitle {
-      font-size: 1rem;
-      color: #888;
-      font-weight: 400;
-    }
-
-    .projects {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 1.5rem;
-    }
-
+    section { margin-bottom: 2rem; }
+    section[hidden] { display: none; }
+    h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: #888; font-weight: 600; margin-bottom: 0.75rem; }
+    .projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
     .project-card {
-      background: #1a1a1a;
-      border: 1px solid #333;
-      border-radius: 8px;
-      padding: 1.5rem;
-      transition: all 0.3s ease;
-      text-decoration: none;
-      color: inherit;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      position: relative;
+      background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 1.1rem 1.2rem;
+      text-decoration: none; color: inherit; display: flex; gap: 0.9rem; align-items: flex-start;
+      transition: border-color .2s, background .2s;
     }
-
-    .project-icon {
-      font-size: 2.5rem;
-      margin-bottom: 0.5rem;
-    }
-
-    .project-card:hover {
-      border-color: #555;
-      background: #222;
-      transform: translateY(-2px);
-    }
-
-    .project-title {
-      font-size: 1.25rem;
-      font-weight: 600;
-      color: #ffffff;
-    }
-
-    .project-description {
-      font-size: 0.9rem;
-      color: #aaa;
-      flex-grow: 1;
-    }
-
-    .project-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: #64b5f6;
-      text-decoration: none;
-      transition: color 0.3s ease;
-    }
-
-    .project-link:hover {
-      color: #90caf9;
-    }
-
-    .arrow {
-      font-size: 0.8rem;
-    }
-
-    @media (max-width: 600px) {
-      h1 {
-        font-size: 1.75rem;
-      }
-
-      .projects {
-        grid-template-columns: 1fr;
-      }
-
-      header {
-        margin-bottom: 2rem;
-      }
-    }
+    .project-card:hover { border-color: #555; background: #222; }
+    .project-icon { font-size: 1.8rem; line-height: 1; flex: none; width: 2.6rem; text-align: center; }
+    .project-title { font-size: 1.05rem; font-weight: 600; color: #fff; }
+    .project-description { font-size: 0.85rem; color: #aaa; }
+    @media (max-width: 600px) { .projects { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <h1>Projects</h1>
-      <p class="subtitle">Triathlon, aviation, running, and gear.</p>
+      <p class="subtitle">Training, home, collections and aviation.</p>
     </header>
 
-    <div class="projects">
-      <a href="https://chetcutijc.github.io/TRI" class="project-card">
-        <div class="project-icon">🏊‍♂️🏃‍♂️🚴‍♂️</div>
-        <div class="project-title">TRI</div>
-        <div class="project-description">Garmin-integrated triathlon training analysis and progress tracking.</div>
-        <div class="project-link">
-          Open <span class="arrow">→</span>
-        </div>
-      </a>
+    <nav class="chips" aria-label="Groups">
+      <button class="chip" data-filter="all" aria-pressed="true">All</button>
+      <button class="chip" data-filter="health" aria-pressed="false">Training &amp; Health</button>
+      <button class="chip" data-filter="home" aria-pressed="false">Home &amp; Garage</button>
+      <button class="chip" data-filter="collections" aria-pressed="false">Collections</button>
+      <button class="chip" data-filter="aviation" aria-pressed="false">Aviation</button>
+    </nav>
 
-      <a href="https://chetcutijc.github.io/LMML_VJ/" class="project-card">
-        <div class="project-icon">✈️</div>
-        <div class="project-title">LMML</div>
-        <div class="project-description">Real-time flight monitoring for Malta airport operations.</div>
-        <div class="project-link">
-          Open <span class="arrow">→</span>
-        </div>
-      </a>
+    <section data-group="health">
+      <h2>Training &amp; Health</h2>
+      <div class="projects">
+        <a href="https://chetcutijc.github.io/TRI" class="project-card">
+          <div class="project-icon">🏊‍♂️</div>
+          <div><div class="project-title">TRI</div><div class="project-description">Garmin training analysis and progress.</div></div>
+        </a>
+        <a href="https://claude.ai/artifact/GmkpE6e5prxXqFjdt9ERh2" class="project-card">
+          <div class="project-icon">🧠</div>
+          <div><div class="project-title">Health Snapshot</div><div class="project-description">Daily feel check-ins, sleep and weekly review.</div></div>
+        </a>
+        <a href="https://chetcutijc.github.io/weight-tracker/" class="project-card">
+          <div class="project-icon">⚖️</div>
+          <div><div class="project-title">Weight Tracker</div><div class="project-description">Weight trend, meal photos and Garmin health.</div></div>
+        </a>
+        <a href="https://chetcutijc.github.io/malta-race-finder/" class="project-card">
+          <div class="project-icon">🏃‍♂️</div>
+          <div><div class="project-title">Malta Races</div><div class="project-description">Running and triathlon events in Malta.</div></div>
+        </a>
+      </div>
+    </section>
 
-      <a href="https://chetcutijc.github.io/malta-race-finder/" class="project-card">
-        <div class="project-icon">🏃‍♂️</div>
-        <div class="project-title">Malta Races</div>
-        <div class="project-description">Discover and explore running and triathlon events in Malta.</div>
-        <div class="project-link">
-          Open <span class="arrow">→</span>
-        </div>
-      </a>
+    <section data-group="home">
+      <h2>Home &amp; Garage</h2>
+      <div class="projects">
+        <a href="vehicles/" class="project-card">
+          <div class="project-icon">🛵</div>
+          <div><div class="project-title">Vehicles</div><div class="project-description">Mileage and service history for the Lambretta, Honda and Land Rover.</div></div>
+        </a>
+      </div>
+    </section>
 
-     <a href="https://chetcutijc.github.io/airsoft-gear-locker" class="project-card">
-        <div class="project-icon">🔫</div>
-        <div class="project-title">Gear Locker</div>
-        <div class="project-description">Inventory management for airsoft equipment and loadouts.</div>
-        <div class="project-link">
-          Open <span class="arrow">→</span>
-        </div>
-      </a>
-      
-           <a href="https://chetcutijc.github.io/wishlist" class="project-card">
-        <div class="project-icon">💸</div>
-        <div class="project-title">Wish List</div>
-        <div class="project-description">Wishlist.</div>
-        <div class="project-link">
-          Open <span class="arrow">→</span>
-        </div>
-      </a>
+    <section data-group="collections">
+      <h2>Collections</h2>
+      <div class="projects">
+        <a href="https://chetcutijc.github.io/airsoft-gear-locker" class="project-card">
+          <div class="project-icon">🎯</div>
+          <div><div class="project-title">Gear Locker</div><div class="project-description">Airsoft equipment and loadouts.</div></div>
+        </a>
+        <a href="https://chetcutijc.github.io/wishlist" class="project-card">
+          <div class="project-icon">💸</div>
+          <div><div class="project-title">Wish List</div><div class="project-description">Things to buy, by priority and status.</div></div>
+        </a>
+      </div>
+    </section>
 
-      <a href="https://chetcutijc.github.io/weight-tracker/" class="project-card">
-        <div class="project-icon">⚖️</div>
-        <div class="project-title">Weight Tracker</div>
-        <div class="project-description">Weight trend, meal-photo calorie logging and Garmin health metrics.</div>
-        <div class="project-link">
-          Open <span class="arrow">→</span>
-        </div>
-      </a>
-    </div>
+    <section data-group="aviation">
+      <h2>Aviation</h2>
+      <div class="projects">
+        <a href="https://chetcutijc.github.io/LMML_VJ/" class="project-card">
+          <div class="project-icon">✈️</div>
+          <div><div class="project-title">LMML</div><div class="project-description">Flight monitoring for Malta airport.</div></div>
+        </a>
+      </div>
+    </section>
   </div>
 
   <script>
+    const chips = document.querySelectorAll('.chip');
+    const sections = document.querySelectorAll('section[data-group]');
+    function show(filter) {
+      chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.filter === filter)));
+      sections.forEach(s => { s.hidden = filter !== 'all' && s.dataset.group !== filter; });
+      try { localStorage.setItem('jc-group', filter); } catch (e) {}
+    }
+    chips.forEach(c => c.addEventListener('click', () => show(c.dataset.filter)));
+    let saved = 'all';
+    try { saved = localStorage.getItem('jc-group') || 'all'; } catch (e) {}
+    if (![...chips].some(c => c.dataset.filter === saved)) saved = 'all';
+    show(saved);
+
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(() => {
-        // Service worker registration failed, but app still works
-      });
+      navigator.serviceWorker.register('sw.js').catch(() => {});
     }
   </script>
 </body>
