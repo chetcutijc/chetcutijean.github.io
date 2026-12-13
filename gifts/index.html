@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0f0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Gifts">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='75' font-size='75' font-family='system-ui'>🎁</text></svg>">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%231a1a1a' width='180' height='180' rx='39'/><text x='90' y='125' font-size='90' font-family='system-ui' text-anchor='middle'>🎁</text></svg>">
+  <title>Gifts</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --bg:#0f0f0f; --card:#1a1a1a; --line:#333; --text:#e0e0e0; --muted:#999; --accent:#64b5f6; --bad:#ef7a6b; --warn:#e8b75c; --good:#7fc79a; --violet:#b39ddb; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; min-height: 100vh; padding: max(1rem, env(safe-area-inset-top)) 1rem 6rem; }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: .75rem 0 1.25rem; }
+    h1 { font-size: 1.6rem; font-weight: 600; color: #fff; letter-spacing: -.01em; }
+    h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 1.5rem 0 .6rem; display: flex; justify-content: space-between; align-items: baseline; }
+    h3 { font-size: .9rem; color: #fff; font-weight: 600; margin-bottom: .4rem; }
+    a { color: var(--accent); text-decoration: none; }
+    .muted { color: var(--muted); }
+    .small { font-size: .85rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; margin-bottom: .75rem; }
+    .person { cursor: pointer; display: block; color: inherit; }
+    .person:hover { border-color: #555; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+    .name { font-weight: 600; font-size: 1.05rem; color: #fff; }
+    .big { font-size: 1.35rem; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+    .tag { display: inline-block; font-size: .72rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid currentColor; margin-right: .3rem; white-space: nowrap; }
+    .bad { color: var(--bad); } .warn { color: var(--warn); } .good { color: var(--good); } .acc { color: var(--accent); } .vio { color: var(--violet); }
+    button, .btn { font: inherit; border-radius: 9px; border: 1px solid var(--line); background: #262626; color: var(--text); padding: .55rem .9rem; cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #0b1a26; font-weight: 600; }
+    button.link { background: none; border: none; color: var(--accent); padding: .3rem 0; }
+    button.danger { background: none; border: 1px solid #4a2a26; color: var(--bad); }
+    button.mini { padding: .2rem .6rem; font-size: .8rem; border-radius: 7px; }
+    form { display: grid; gap: .6rem; }
+    label { font-size: .8rem; color: var(--muted); display: grid; gap: .25rem; }
+    label.inline { display: flex; align-items: center; gap: .5rem; font-size: .9rem; color: var(--text); }
+    label.inline input { width: auto; }
+    input, textarea, select { font: inherit; font-size: 16px; background: #111; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .65rem; width: 100%; }
+    textarea { min-height: 3.5rem; resize: vertical; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .6rem; }
+    .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .seg { display: flex; gap: .35rem; flex-wrap: wrap; }
+    .seg button { padding: .35rem .7rem; font-size: .85rem; border-radius: 999px; }
+    .seg button[aria-pressed="true"], .tabs button[aria-pressed="true"] { background: var(--text); color: #111; border-color: var(--text); }
+    .tabs { display: flex; gap: .5rem; margin: 1rem 0 .75rem; }
+    .item { border-top: 1px solid #262626; padding: .7rem 0; }
+    .item:first-child { border-top: none; padding-top: 0; }
+    .item:last-child { padding-bottom: 0; }
+    .item.tap { cursor: pointer; }
+    .item .meta { font-size: .8rem; color: var(--muted); margin-top: .15rem; }
+    .item.done .body { color: var(--muted); text-decoration: line-through; }
+    .err { color: var(--bad); font-size: .9rem; }
+    .alert { border: 1px solid #5a4520; background: #241d10; color: #f0d79c; border-radius: 9px; padding: .6rem .75rem; font-size: .85rem; }
+    .alert.red { border-color: #5a2b26; background: #2a1513; color: #f4b4aa; }
+    .alert b { color: #fff; }
+    .empty { color: var(--muted); font-size: .9rem; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .7rem .8rem; }
+    .stat .lbl { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .fab { position: fixed; right: max(1.1rem, env(safe-area-inset-right)); bottom: max(1.2rem, env(safe-area-inset-bottom)); z-index: 5; border-radius: 999px; padding: .8rem 1.15rem; box-shadow: 0 6px 20px rgba(0,0,0,.5); font-weight: 600; }
+    dialog { margin: auto; width: min(560px, calc(100% - 1.5rem)); max-height: calc(100% - 2rem); background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem; }
+    dialog::backdrop { background: rgba(0,0,0,.65); }
+    dialog h3 { font-size: 1.1rem; margin-bottom: .8rem; }
+    .hidden { display: none !important; }
+    .nowrap { white-space: nowrap; }
+    details summary { cursor: pointer; color: var(--muted); font-size: .85rem; margin-top: .6rem; }
+    .search { margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a href="../" class="small">← Projects</a>
+      <h1 id="title">Gifts</h1>
+    </div>
+    <button class="link small hidden" id="signOut">Sign out</button>
+  </header>
+
+  <!-- Sign in -->
+  <div id="authView" class="card hidden">
+    <p class="small muted" style="margin-bottom:.8rem">Sign in with your Wish List account.</p>
+    <form id="authForm">
+      <label>Email<input type="email" id="email" autocomplete="username" required></label>
+      <label>Password<input type="password" id="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Sign in</button>
+      <p class="err" id="authErr"></p>
+    </form>
+  </div>
+
+  <!-- Home -->
+  <div id="listView" class="hidden">
+    <input type="search" class="search" id="search" placeholder="Search people, gifts, ideas…" autocomplete="off">
+    <div id="searchResults" class="hidden"></div>
+    <div id="homeMain">
+      <div class="stats" id="stats"></div>
+      <div id="xmasWrap" class="hidden"><h2><span id="xmasTitle">Christmas</span><span id="xmasCount"></span></h2><div class="card" id="xmas"></div></div>
+      <div id="upcomingWrap" class="hidden"><h2>Coming up</h2><div class="card" id="upcoming"></div></div>
+      <h2><span>People</span><button class="link small" id="addPersonBtn">+ Person</button></h2>
+      <div id="people"></div>
+      <details id="archivedWrap" class="hidden"><summary>Archived</summary><div id="archived" style="margin-top:.6rem"></div></details>
+    </div>
+  </div>
+
+  <!-- Person -->
+  <div id="personView" class="hidden">
+    <button class="link small" id="back">← Everyone</button>
+    <div class="card" style="margin-top:.5rem">
+      <div class="row"><div><div class="name" id="pName"></div><div class="small muted" id="pSub"></div></div><div style="text-align:right" id="pNext"></div></div>
+      <div class="small" id="pSizes" style="margin-top:.5rem"></div>
+      <div class="small muted" id="pNotes" style="margin-top:.35rem;white-space:pre-wrap"></div>
+      <div class="small muted" id="pSpend" style="margin-top:.5rem"></div>
+    </div>
+
+    <div class="tabs">
+      <button data-tab="ideas" aria-pressed="true">Ideas &amp; notes</button>
+      <button data-tab="gifts" aria-pressed="false">Gifts</button>
+      <button data-tab="edit" aria-pressed="false">Details</button>
+    </div>
+
+    <div data-panel="ideas">
+      <div class="actions" style="margin-bottom:.75rem">
+        <button class="primary" id="pAddNote">+ Note</button>
+        <button id="pAddGift">+ Log gift</button>
+      </div>
+      <div id="ideas"></div>
+    </div>
+
+    <div data-panel="gifts" class="hidden">
+      <div class="actions" style="margin-bottom:.75rem">
+        <button class="primary" id="pAddGift2">+ Log gift</button>
+      </div>
+      <div id="gifts"></div>
+    </div>
+
+    <div data-panel="edit" class="hidden">
+      <div class="card" id="editHolder"></div>
+    </div>
+  </div>
+
+  <p class="err" id="globalErr"></p>
+</div>
+
+<button class="primary fab hidden" id="fab">+ Note</button>
+
+<!-- Person dialog -->
+<dialog id="personDlg">
+  <h3 id="personDlgTitle">New person</h3>
+  <form id="personForm"></form>
+</dialog>
+
+<!-- Note dialog -->
+<dialog id="noteDlg">
+  <h3 id="noteDlgTitle">Note</h3>
+  <form id="noteForm">
+    <label id="nPersonWrap">Who<select id="nPerson"></select></label>
+    <label id="nNewPersonWrap" class="hidden">New person's name<input type="text" id="nNewPerson" maxlength="80"></label>
+    <div class="seg" id="nKind">
+      <button type="button" data-kind="want">Wants</button>
+      <button type="button" data-kind="hobby">Hobby</button>
+      <button type="button" data-kind="like">Likes</button>
+      <button type="button" data-kind="dislike">Dislikes</button>
+      <button type="button" data-kind="note">Note</button>
+    </div>
+    <label><span id="nBodyLbl">What they said</span><textarea id="nBody" maxlength="1000" required></textarea></label>
+    <div class="grid2" id="nExtras">
+      <label>Link (optional)<input type="url" id="nUrl" inputmode="url"></label>
+      <label>Price € (optional)<input type="number" inputmode="decimal" min="0" step="0.01" id="nPrice"></label>
+    </div>
+    <div class="grid2">
+      <label>Heard on<input type="date" id="nDate" required></label>
+      <label id="nStatusWrap">Status<select id="nStatus"><option value="open">Open</option><option value="gifted">Gifted</option><option value="dropped">Dropped</option></select></label>
+    </div>
+    <div id="nDupes"></div>
+    <div class="actions">
+      <button class="primary" type="submit">Save</button>
+      <button type="button" data-close>Cancel</button>
+      <button type="button" class="danger hidden" id="nDelete" style="margin-left:auto">Delete</button>
+    </div>
+    <p class="err" id="nErr"></p>
+  </form>
+</dialog>
+
+<!-- Gift dialog -->
+<dialog id="giftDlg">
+  <h3 id="giftDlgTitle">Log gift</h3>
+  <form id="giftForm">
+    <div class="seg" id="gDir">
+      <button type="button" data-dir="given">I gave</button>
+      <button type="button" data-dir="received">I received</button>
+    </div>
+    <label><span id="gPersonLbl">To</span><select id="gPerson"></select></label>
+    <label>What<input type="text" id="gTitle" maxlength="200" required autocomplete="off"></label>
+    <div id="gDupes"></div>
+    <div class="grid2">
+      <label>Occasion<input type="text" id="gOccasion" list="occasions" maxlength="60"></label>
+      <label>Date<input type="date" id="gDate" required></label>
+    </div>
+    <datalist id="occasions"><option>Christmas</option><option>Birthday</option><option>Anniversary</option><option>Name day</option><option>Valentine's</option><option>Mother's Day</option><option>Father's Day</option><option>Thank you</option><option>Just because</option></datalist>
+    <div class="grid2">
+      <label>Price € (optional)<input type="number" inputmode="decimal" min="0" step="0.01" id="gPrice"></label>
+      <label>How it landed<select id="gReaction"><option value="">Not sure yet</option><option value="loved">Loved it</option><option value="liked">Liked it</option><option value="meh">Meh</option></select></label>
+    </div>
+    <label>Link (optional)<input type="url" id="gUrl" inputmode="url"></label>
+    <label>Notes (optional)<textarea id="gNotes" maxlength="2000"></textarea></label>
+    <div class="actions">
+      <button class="primary" type="submit">Save</button>
+      <button type="button" data-close>Cancel</button>
+      <button type="button" class="danger hidden" id="gDelete" style="margin-left:auto">Delete</button>
+    </div>
+    <p class="err" id="gErr"></p>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://tomzrvnvdywpffzjiesd.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_tmRffVJ5DSHZ9-hAqKd9Pg_w1LmLfS_';
+const UPCOMING_DAYS = 45, XMAS_WINDOW = 60, OCCASION_NEAR = 30;
+const KINDS = {
+  want:    { label: 'Wants',    cls: 'acc',  body: 'What they said they want' },
+  hobby:   { label: 'Hobbies',  cls: 'good', body: 'Hobby or interest' },
+  like:    { label: 'Likes',    cls: 'vio',  body: 'Something they like' },
+  dislike: { label: 'Dislikes', cls: 'bad',  body: 'Something they don\'t like / already have' },
+  note:    { label: 'Notes',    cls: 'muted', body: 'Note' }
+};
+const REACTIONS = { loved: ['Loved it', 'good'], liked: ['Liked it', 'acc'], meh: ['Meh', 'warn'] };
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => new Date().toLocaleDateString('en-CA');
+const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtShort = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const fmtEur = n => '€' + (Math.round(n * 100) / 100).toLocaleString('en-GB', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const daysUntil = d => Math.round((new Date(d + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
+const num = v => (v === '' || v == null ? null : +v);
+const str = v => (v ?? '').trim() || null;
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : null;
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+let state = { people: [], gifts: [], notes: [], current: null, tab: 'ideas', loaded: false };
+
+// ---------- dates ----------
+function iso(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+function validDay(y, m, d) { const dt = new Date(y, m - 1, d); return dt.getMonth() === m - 1; }
+function nextBirthday(p) {
+  if (!p.bday_month || !p.bday_day) return null;
+  const t = today(), y0 = +t.slice(0, 4);
+  for (const y of [y0, y0 + 1]) {
+    const d = validDay(y, p.bday_month, p.bday_day) ? iso(y, p.bday_month, p.bday_day) : iso(y, 3, 1); // 29 Feb → 1 Mar
+    if (d >= t) return { date: d, days: daysUntil(d), turns: p.bday_year ? y - p.bday_year : null };
+  }
+  return null;
+}
+function xmasInfo() {
+  const t = today(), y = +t.slice(0, 4);
+  const yr = t > iso(y, 12, 26) ? y + 1 : y;
+  return { year: yr, date: iso(yr, 12, 25), days: daysUntil(iso(yr, 12, 25)) };
+}
+function whenText(days) { return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`; }
+function bdayText(p) {
+  if (!p.bday_month || !p.bday_day) return '';
+  return `${p.bday_day} ${MONTHS[p.bday_month - 1]}${p.bday_year ? ' ' + p.bday_year : ''}`;
+}
+
+// ---------- matching (repeat / regift check) ----------
+const STOP = new Set('a an the and or of for with to in on set pack box kit new my his her their gift card from by at mini large small big'.split(' '));
+function tokens(s) {
+  return new Set(String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ')
+    .split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.length > 4 ? w.replace(/(es|s)$/, '') : w));
+}
+function similarity(a, b) {
+  const A = tokens(a), B = tokens(b);
+  if (!A.size || !B.size) return 0;
+  let n = 0; A.forEach(w => { if (B.has(w)) n++; });
+  return n / Math.min(A.size, B.size);
+}
+// Warnings for giving `title` to `personId`.
+function giftWarnings(title, personId, excludeId) {
+  if (tokens(title).size === 0) return [];
+  const out = [];
+  for (const g of state.gifts) {
+    if (g.id === excludeId) continue;
+    const s = similarity(title, g.title);
+    const who = personName(g.person_id);
+    if (g.person_id === personId && g.direction === 'given' && s >= 0.5)
+      out.push({ red: s >= 0.8, html: `You already gave ${esc(who)} <b>${esc(g.title)}</b> — ${esc(g.occasion || 'gift')}, ${fmtDate(g.gift_date)}${g.reaction ? ` (${REACTIONS[g.reaction][0].toLowerCase()})` : ''}.` });
+    else if (g.person_id === personId && g.direction === 'received' && s >= 0.5)
+      out.push({ red: true, html: `${esc(who)} gave <b>you</b> <b>${esc(g.title)}</b> on ${fmtDate(g.gift_date)}. Don't regift it back to them.` });
+    else if (g.direction === 'received' && s >= 0.6)
+      out.push({ red: false, html: `Similar to something you received from ${esc(who)}: <b>${esc(g.title)}</b> (${fmtDate(g.gift_date)}). If it's that one, make sure ${esc(who)} won't see it.` });
+  }
+  for (const n of state.notes) {
+    if (n.person_id !== personId || n.kind !== 'dislike') continue;
+    if (similarity(title, n.body) >= 0.5) out.push({ red: true, html: `Heads-up: you noted they <b>don't like / already have</b>: “${esc(n.body)}”.` });
+  }
+  return out.sort((a, b) => b.red - a.red).slice(0, 4);
+}
+function renderWarnings(el, list) {
+  el.innerHTML = list.map(w => `<div class="alert ${w.red ? 'red' : ''}" style="margin-bottom:.4rem">${w.html}</div>`).join('');
+}
+
+// ---------- data ----------
+const personName = id => (state.people.find(p => p.id === id) || {}).name || '?';
+const giftsFor = id => state.gifts.filter(g => g.person_id === id);
+const notesFor = id => state.notes.filter(n => n.person_id === id);
+const gotXmasGift = (pid, yr) => state.gifts.some(g => g.person_id === pid && g.direction === 'given' && /christmas|xmas/i.test(g.occasion || '') && g.gift_date.slice(0, 4) === String(yr));
+
+async function refresh() {
+  $('#globalErr').textContent = '';
+  const [p, g, n] = await Promise.all([
+    sb.from('gf_people').select('*').order('name'),
+    sb.from('gf_gifts').select('*').order('gift_date', { ascending: false }),
+    sb.from('gf_notes').select('*').order('noted_on', { ascending: false })
+  ]);
+  const err = p.error || g.error || n.error;
+  if (err) { $('#globalErr').textContent = err.message; return; }
+  state.people = p.data; state.gifts = g.data; state.notes = n.data; state.loaded = true;
+  if (state.current && !state.people.some(x => x.id === state.current)) state.current = null;
+  render();
+}
+
+// ---------- views ----------
+function show(view) {
+  ['authView', 'listView', 'personView'].forEach(v => $('#' + v).classList.toggle('hidden', v !== view));
+  $('#signOut').classList.toggle('hidden', view === 'authView');
+  $('#fab').classList.toggle('hidden', view === 'authView');
+}
+function render() { state.current ? renderPerson() : renderList(); }
+
+function personCard(p) {
+  const nb = nextBirthday(p);
+  const open = notesFor(p.id).filter(n => n.kind === 'want' && n.status === 'open').length;
+  const given = giftsFor(p.id).filter(g => g.direction === 'given');
+  const last = given[0];
+  const tags = [];
+  if (open) tags.push(`<span class="tag acc">${open} idea${open > 1 ? 's' : ''}</span>`);
+  if (nb && nb.days <= UPCOMING_DAYS) tags.push(`<span class="tag ${nb.days <= 14 ? 'warn' : 'muted'}">🎂 ${whenText(nb.days)}</span>`);
+  return `<a class="card person" data-person="${p.id}">
+    <div class="row"><div class="name">${esc(p.name)}</div><div class="small muted nowrap">${esc(p.relationship || '')}</div></div>
+    <div class="small muted" style="margin-top:.15rem">${last ? `Last: ${esc(last.title)} · ${esc(last.occasion || '')} ${last.gift_date.slice(0, 4)}` : 'No gifts logged yet'}</div>
+    ${tags.length ? `<div style="margin-top:.4rem">${tags.join('')}</div>` : ''}
+  </a>`;
+}
+
+function renderList() {
+  show('listView');
+  $('#title').textContent = 'Gifts';
+  document.title = 'Gifts';
+  const active = state.people.filter(p => !p.archived), archived = state.people.filter(p => p.archived);
+
+  // stats
+  const yr = today().slice(0, 4);
+  const givenYr = state.gifts.filter(g => g.direction === 'given' && g.gift_date.slice(0, 4) === yr);
+  const spent = givenYr.reduce((s, g) => s + (+g.price || 0), 0);
+  const openIdeas = state.notes.filter(n => n.kind === 'want' && n.status === 'open' && active.some(p => p.id === n.person_id)).length;
+  $('#stats').innerHTML = `
+    <div class="stat"><div class="lbl">Given ${yr}</div><div class="big">${givenYr.length}</div></div>
+    <div class="stat"><div class="lbl">Spent ${yr}</div><div class="big">${fmtEur(spent)}</div></div>
+    <div class="stat"><div class="lbl">Open ideas</div><div class="big">${openIdeas}</div></div>`;
+
+  // Christmas
+  const x = xmasInfo();
+  const xList = active.filter(p => p.on_xmas_list);
+  if (x.days <= XMAS_WINDOW && xList.length) {
+    const done = xList.filter(p => gotXmasGift(p.id, x.year));
+    const todo = xList.filter(p => !gotXmasGift(p.id, x.year));
+    $('#xmasTitle').textContent = `Christmas · ${x.days === 0 ? 'today' : x.days + ' days'}`;
+    $('#xmasCount').textContent = `${done.length}/${xList.length} sorted`;
+    $('#xmas').innerHTML = [...todo, ...done].map(p => {
+      const ok = done.includes(p);
+      const ideas = notesFor(p.id).filter(n => n.kind === 'want' && n.status === 'open').length;
+      return `<div class="item tap" data-person="${p.id}"><div class="row"><div>${ok ? '✅' : '⬜️'} ${esc(p.name)}</div>
+        <div class="small ${ok ? 'good' : ideas ? 'acc' : 'muted'}">${ok ? 'Gift logged' : ideas ? `${ideas} idea${ideas > 1 ? 's' : ''}` : 'No ideas yet'}</div></div></div>`;
+    }).join('');
+    $('#xmasWrap').classList.remove('hidden');
+  } else $('#xmasWrap').classList.add('hidden');
+
+  // upcoming birthdays
+  const up = active.map(p => ({ p, nb: nextBirthday(p) })).filter(o => o.nb && o.nb.days <= UPCOMING_DAYS).sort((a, b) => a.nb.days - b.nb.days);
+  $('#upcomingWrap').classList.toggle('hidden', !up.length);
+  $('#upcoming').innerHTML = up.map(({ p, nb }) => `<div class="item tap" data-person="${p.id}"><div class="row">
+      <div>🎂 ${esc(p.name)}${nb.turns ? ` <span class="muted small">turns ${nb.turns}</span>` : ''}</div>
+      <div class="small ${nb.days <= 7 ? 'bad' : nb.days <= 14 ? 'warn' : 'muted'} nowrap">${fmtShort(nb.date)} · ${whenText(nb.days)}</div></div></div>`).join('');
+
+  $('#people').innerHTML = active.length ? active.map(personCard).join('')
+    : `<div class="card empty">No one here yet. Add the people you buy for, then jot down what they mention through the year.</div>`;
+  $('#archivedWrap').classList.toggle('hidden', !archived.length);
+  $('#archived').innerHTML = archived.map(personCard).join('');
+  runSearch();
+}
+
+function runSearch() {
+  const q = $('#search').value.trim().toLowerCase();
+  $('#homeMain').classList.toggle('hidden', !!q);
+  $('#searchResults').classList.toggle('hidden', !q);
+  if (!q) return;
+  const has = s => String(s || '').toLowerCase().includes(q);
+  const people = state.people.filter(p => has(p.name) || has(p.relationship) || has(p.notes) || has(p.sizes));
+  const gifts = state.gifts.filter(g => has(g.title) || has(g.notes) || has(g.occasion));
+  const notes = state.notes.filter(n => has(n.body));
+  let html = '';
+  if (people.length) html += `<h2>People</h2>` + people.map(personCard).join('');
+  if (notes.length) html += `<h2>Ideas &amp; notes</h2><div class="card">` + notes.map(n => `<div class="item tap" data-person="${n.person_id}">
+      <div class="body">${esc(n.body)}</div><div class="meta">${esc(personName(n.person_id))} · <span class="${KINDS[n.kind].cls}">${KINDS[n.kind].label.toLowerCase()}</span> · ${fmtDate(n.noted_on)}${n.status !== 'open' ? ' · ' + n.status : ''}</div></div>`).join('') + `</div>`;
+  if (gifts.length) html += `<h2>Gifts</h2><div class="card">` + gifts.map(g => `<div class="item tap" data-person="${g.person_id}">
+      <div>${esc(g.title)}</div><div class="meta">${g.direction === 'given' ? 'To' : 'From'} ${esc(personName(g.person_id))} · ${esc(g.occasion || '')} ${fmtDate(g.gift_date)}</div></div>`).join('') + `</div>`;
+  $('#searchResults').innerHTML = html || `<div class="card empty">Nothing matches “${esc(q)}”.</div>`;
+}
+
+function renderPerson() {
+  const p = state.people.find(x => x.id === state.current);
+  if (!p) { state.current = null; return renderList(); }
+  show('personView');
+  $('#title').textContent = p.name;
+  document.title = p.name + ' · Gifts';
+  $('#pName').textContent = p.relationship || '';
+  $('#pName').classList.toggle('hidden', !p.relationship);
+  $('#pSub').textContent = [bdayText(p) && '🎂 ' + bdayText(p), p.on_xmas_list ? '🎄 On Christmas list' : null, p.archived ? 'Archived' : null].filter(Boolean).join(' · ');
+  const nb = nextBirthday(p);
+  $('#pNext').innerHTML = nb ? `<div class="big">${nb.days}</div><div class="small muted">days to birthday${nb.turns ? ` (${nb.turns})` : ''}</div>` : '';
+  $('#pSizes').innerHTML = p.sizes ? `<span class="muted">Sizes:</span> ${esc(p.sizes)}` : '';
+  $('#pNotes').textContent = p.notes || '';
+  const given = giftsFor(p.id).filter(g => g.direction === 'given');
+  const total = given.reduce((s, g) => s + (+g.price || 0), 0);
+  $('#pSpend').textContent = given.length ? `${given.length} gift${given.length > 1 ? 's' : ''} given${total ? ' · ' + fmtEur(total) + ' total' : ''}` : '';
+  setTab(state.tab, true);
+  renderIdeas(p); renderGifts(p); renderEdit(p);
+}
+
+function noteItem(n) {
+  const extras = [fmtDate(n.noted_on)];
+  if (n.price != null) extras.push(fmtEur(+n.price));
+  if (n.status === 'gifted') { const g = state.gifts.find(x => x.id === n.gift_id); extras.push(g ? `gifted ${esc(g.occasion || '')} ${g.gift_date.slice(0, 4)}` : 'gifted'); }
+  if (n.status === 'dropped') extras.push('dropped');
+  const link = safeUrl(n.url) ? ` · <a href="${esc(n.url)}" target="_blank" rel="noopener">link</a>` : '';
+  const act = n.kind === 'want' && n.status === 'open' ? `<button class="mini" data-gift-from="${n.id}">Gift it</button>` : '';
+  return `<div class="item ${n.status !== 'open' ? 'done' : ''}"><div class="row">
+    <div class="tap" data-note="${n.id}" style="flex:1"><div class="body">${esc(n.body)}</div><div class="meta">${extras.join(' · ')}${link}</div></div>${act}</div></div>`;
+}
+
+function renderIdeas(p) {
+  const notes = notesFor(p.id);
+  if (!notes.length) { $('#ideas').innerHTML = `<div class="card empty">Nothing yet. When ${esc(p.name)} mentions something they'd like, a hobby, or something they can't stand, add it here.</div>`; return; }
+  let html = '';
+  for (const k of Object.keys(KINDS)) {
+    const all = notes.filter(n => n.kind === k);
+    if (!all.length) continue;
+    const open = all.filter(n => n.status === 'open'), done = all.filter(n => n.status !== 'open');
+    html += `<h2><span class="${KINDS[k].cls}">${KINDS[k].label}</span><span>${open.length || ''}</span></h2><div class="card">`;
+    html += open.map(noteItem).join('') || `<div class="empty">All done.</div>`;
+    if (done.length) html += `<details><summary>${done.length} gifted / dropped</summary><div style="margin-top:.5rem">${done.map(noteItem).join('')}</div></details>`;
+    html += `</div>`;
+  }
+  $('#ideas').innerHTML = html;
+}
+
+function renderGifts(p) {
+  const gifts = giftsFor(p.id);
+  if (!gifts.length) { $('#gifts').innerHTML = `<div class="card empty">No gifts logged for ${esc(p.name)} yet.</div>`; return; }
+  const years = [...new Set(gifts.map(g => g.gift_date.slice(0, 4)))];
+  $('#gifts').innerHTML = years.map(y => {
+    const list = gifts.filter(g => g.gift_date.slice(0, 4) === y);
+    const spent = list.filter(g => g.direction === 'given').reduce((s, g) => s + (+g.price || 0), 0);
+    return `<h2><span>${y}</span><span>${spent ? fmtEur(spent) : ''}</span></h2><div class="card">` + list.map(g => {
+      const r = g.reaction ? `<span class="tag ${REACTIONS[g.reaction][1]}">${REACTIONS[g.reaction][0]}</span>` : '';
+      const dir = g.direction === 'given' ? `<span class="tag good">Gave</span>` : `<span class="tag vio">Received</span>`;
+      const link = safeUrl(g.url) ? ` · <a href="${esc(g.url)}" target="_blank" rel="noopener">link</a>` : '';
+      return `<div class="item tap" data-gift="${g.id}"><div class="row"><div>${esc(g.title)}</div><div class="small muted nowrap">${g.price != null ? fmtEur(+g.price) : ''}</div></div>
+        <div class="meta">${dir}${r}${esc(g.occasion || '')} · ${fmtShort(g.gift_date)}${link}</div>
+        ${g.notes ? `<div class="meta" style="white-space:pre-wrap">${esc(g.notes)}</div>` : ''}</div>`;
+    }).join('') + `</div>`;
+  }).join('');
+}
+
+// ---------- person form (shared by dialog and Details tab) ----------
+function personFormHtml(p, inDialog) {
+  p = p || { on_xmas_list: true };
+  const days = Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${p.bday_day === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
+  const months = MONTHS.map((m, i) => `<option value="${i + 1}" ${p.bday_month === i + 1 ? 'selected' : ''}>${m.slice(0, 3)}</option>`).join('');
+  return `
+    <label>Name<input type="text" name="name" maxlength="80" required value="${esc(p.name)}"></label>
+    <label>Relationship<input type="text" name="relationship" maxlength="60" list="rels" placeholder="Mum, partner, colleague…" value="${esc(p.relationship)}"></label>
+    <datalist id="rels"><option>Partner</option><option>Mum</option><option>Dad</option><option>Brother</option><option>Sister</option><option>Friend</option><option>Colleague</option><option>Nephew</option><option>Niece</option><option>Godchild</option></datalist>
+    <div class="grid3">
+      <label>Birthday<select name="bday_day"><option value="">Day</option>${days}</select></label>
+      <label>&nbsp;<select name="bday_month"><option value="">Month</option>${months}</select></label>
+      <label>Year (opt.)<input type="number" name="bday_year" min="1900" max="2100" inputmode="numeric" value="${esc(p.bday_year)}"></label>
+    </div>
+    <label>Sizes (optional)<input type="text" name="sizes" maxlength="500" placeholder="Shirt M, shoes 42, ring N…" value="${esc(p.sizes)}"></label>
+    <label>About them (optional)<textarea name="notes" maxlength="2000" placeholder="Anything useful when picking a gift">${esc(p.notes)}</textarea></label>
+    <label class="inline"><input type="checkbox" name="on_xmas_list" ${p.on_xmas_list ? 'checked' : ''}> On my Christmas list</label>
+    ${p.id ? `<label class="inline"><input type="checkbox" name="archived" ${p.archived ? 'checked' : ''}> Archived (hide from the main list)</label>` : ''}
+    <div class="actions">
+      <button class="primary" type="submit">Save</button>
+      ${inDialog ? '<button type="button" data-close>Cancel</button>' : ''}
+      ${p.id ? '<button type="button" class="danger" data-delete-person style="margin-left:auto">Delete</button>' : ''}
+    </div>
+    <p class="err"></p>`;
+}
+function readPersonForm(f) {
+  const d = new FormData(f);
+  const day = num(d.get('bday_day')), month = num(d.get('bday_month'));
+  if ((day == null) !== (month == null)) throw new Error('Pick both the day and month of the birthday, or neither.');
+  if (day && month && !validDay(2000, month, day)) throw new Error('That day doesn\'t exist in that month.');
+  return {
+    name: str(d.get('name')), relationship: str(d.get('relationship')),
+    bday_day: day, bday_month: month, bday_year: day ? num(d.get('bday_year')) : null,
+    sizes: str(d.get('sizes')), notes: str(d.get('notes')),
+    on_xmas_list: d.get('on_xmas_list') === 'on',
+    ...(f.querySelector('[name=archived]') ? { archived: d.get('archived') === 'on' } : {})
+  };
+}
+function renderEdit(p) {
+  $('#editHolder').innerHTML = `<form id="editForm">${personFormHtml(p, false)}</form>`;
+  $('#editForm').addEventListener('submit', async e => {
+    e.preventDefault(); const errEl = e.target.querySelector('.err'); errEl.textContent = '';
+    let row; try { row = readPersonForm(e.target); } catch (x) { return (errEl.textContent = x.message); }
+    const { error } = await sb.from('gf_people').update(row).eq('id', p.id);
+    if (error) return (errEl.textContent = error.message);
+    await refresh();
+  });
+  $('#editForm [data-delete-person]').addEventListener('click', async () => {
+    const n = giftsFor(p.id).length + notesFor(p.id).length;
+    if (!confirm(`Delete ${p.name}${n ? ` and their ${n} gifts/notes` : ''}? This can't be undone. (Archiving keeps the history.)`)) return;
+    const { error } = await sb.from('gf_people').delete().eq('id', p.id);
+    if (error) return ($('#globalErr').textContent = error.message);
+    state.current = null; await refresh();
+  });
+}
+function openPersonDlg() {
+  $('#personForm').innerHTML = personFormHtml(null, true);
+  $('#personDlg').showModal();
+  setTimeout(() => $('#personForm [name=name]').focus(), 50);
+}
+$('#personForm').addEventListener('submit', async e => {
+  e.preventDefault(); const errEl = e.target.querySelector('.err'); errEl.textContent = '';
+  let row; try { row = readPersonForm(e.target); } catch (x) { return (errEl.textContent = x.message); }
+  const { data, error } = await sb.from('gf_people').insert(row).select().single();
+  if (error) return (errEl.textContent = error.message);
+  $('#personDlg').close(); state.current = data.id; state.tab = 'ideas'; await refresh();
+});
+
+function setTab(tab, silent) {
+  state.tab = tab;
+  $$('.tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+  $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== tab));
+  if (!silent) window.scrollTo({ top: 0 });
+}
+
+// ---------- note dialog ----------
+let noteEditing = null, noteKind = 'want';
+function personOptions(sel, selected, allowNew) {
+  const act = state.people.filter(p => !p.archived || p.id === selected);
+  sel.innerHTML = (selected ? '' : '<option value="">Choose…</option>') + act.map(p => `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
+    + (allowNew ? '<option value="__new">+ New person…</option>' : '');
+}
+function setKind(k) {
+  noteKind = k;
+  $$('#nKind button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === k)));
+  $('#nBodyLbl').textContent = KINDS[k].body;
+  $('#nExtras').classList.toggle('hidden', k !== 'want');
+  $('#nStatusWrap').classList.toggle('hidden', !noteEditing || k !== 'want');
+  checkNoteDupes();
+}
+function openNoteDlg(note, prefill = {}) {
+  noteEditing = note || null;
+  $('#noteDlgTitle').textContent = note ? 'Edit note' : 'Add note';
+  personOptions($('#nPerson'), note ? note.person_id : (prefill.person || state.current), !note);
+  $('#nNewPersonWrap').classList.add('hidden'); $('#nNewPerson').value = '';
+  $('#nBody').value = note ? note.body : (prefill.body || '');
+  $('#nUrl').value = note ? (note.url || '') : (prefill.url || '');
+  $('#nPrice').value = note && note.price != null ? note.price : '';
+  $('#nDate').value = note ? note.noted_on : today();
+  $('#nStatus').value = note ? note.status : 'open';
+  $('#nDelete').classList.toggle('hidden', !note);
+  $('#nErr').textContent = '';
+  setKind(note ? note.kind : (prefill.kind || 'want'));
+  if (!state.people.length) { $('#nPerson').value = '__new'; $('#nNewPersonWrap').classList.remove('hidden'); }
+  $('#noteDlg').showModal();
+}
+function checkNoteDupes() {
+  const pid = $('#nPerson').value, body = $('#nBody').value;
+  if (noteKind !== 'want' || !pid || pid === '__new' || tokens(body).size === 0) return ($('#nDupes').innerHTML = '');
+  const w = giftWarnings(body, pid, null);
+  for (const n of state.notes) if (n.person_id === pid && n.kind === 'want' && n.id !== (noteEditing || {}).id && n.status === 'open' && similarity(body, n.body) >= 0.6)
+    w.push({ red: false, html: `Already on their list: “${esc(n.body)}” (${fmtDate(n.noted_on)}).` });
+  renderWarnings($('#nDupes'), w.slice(0, 4));
+}
+$('#nKind').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setKind(b.dataset.kind); });
+$('#nPerson').addEventListener('change', () => { $('#nNewPersonWrap').classList.toggle('hidden', $('#nPerson').value !== '__new'); checkNoteDupes(); });
+$('#nBody').addEventListener('input', checkNoteDupes);
+$('#noteForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#nErr').textContent = '';
+  let pid = $('#nPerson').value;
+  if (!pid) return ($('#nErr').textContent = 'Choose who this is about.');
+  if (pid === '__new') {
+    const name = str($('#nNewPerson').value);
+    if (!name) return ($('#nErr').textContent = 'Type the new person\'s name.');
+    const { data, error } = await sb.from('gf_people').insert({ name }).select().single();
+    if (error) return ($('#nErr').textContent = error.message);
+    pid = data.id;
+  }
+  const want = noteKind === 'want';
+  const row = { person_id: pid, kind: noteKind, body: str($('#nBody').value), noted_on: $('#nDate').value,
+    url: want ? str($('#nUrl').value) : null, price: want ? num($('#nPrice').value) : null };
+  if (noteEditing) row.status = want ? $('#nStatus').value : 'open';
+  if (noteEditing && row.status === 'open') row.gift_id = null;
+  const q = noteEditing ? sb.from('gf_notes').update(row).eq('id', noteEditing.id) : sb.from('gf_notes').insert(row);
+  const { error } = await q;
+  if (error) return ($('#nErr').textContent = error.message);
+  $('#noteDlg').close();
+  if (state.current && state.current !== pid && !noteEditing) { /* stay put */ }
+  await refresh();
+});
+$('#nDelete').addEventListener('click', async () => {
+  if (!noteEditing || !confirm('Delete this note?')) return;
+  const { error } = await sb.from('gf_notes').delete().eq('id', noteEditing.id);
+  if (error) return ($('#nErr').textContent = error.message);
+  $('#noteDlg').close(); await refresh();
+});
+
+// ---------- gift dialog ----------
+let giftEditing = null, giftDir = 'given', giftFromNote = null;
+function setDir(d) {
+  giftDir = d;
+  $$('#gDir button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === d)));
+  $('#gPersonLbl').textContent = d === 'given' ? 'To' : 'From';
+  checkGiftDupes();
+}
+function defaultOccasion(pid) {
+  const x = xmasInfo();
+  const p = state.people.find(q => q.id === pid), nb = p && nextBirthday(p);
+  if (nb && nb.days <= OCCASION_NEAR && (nb.days < x.days)) return 'Birthday';
+  if (x.days <= OCCASION_NEAR) return 'Christmas';
+  if (nb && nb.days <= OCCASION_NEAR) return 'Birthday';
+  return '';
+}
+function openGiftDlg(gift, fromNote) {
+  giftEditing = gift || null; giftFromNote = fromNote || null;
+  const pid = gift ? gift.person_id : fromNote ? fromNote.person_id : state.current;
+  $('#giftDlgTitle').textContent = gift ? 'Edit gift' : fromNote ? 'Gift this idea' : 'Log gift';
+  personOptions($('#gPerson'), pid, false);
+  $('#gTitle').value = gift ? gift.title : fromNote ? fromNote.body : '';
+  $('#gOccasion').value = gift ? (gift.occasion || '') : defaultOccasion(pid);
+  $('#gDate').value = gift ? gift.gift_date : today();
+  $('#gPrice').value = gift ? (gift.price ?? '') : fromNote ? (fromNote.price ?? '') : '';
+  $('#gReaction').value = gift ? (gift.reaction || '') : '';
+  $('#gUrl').value = gift ? (gift.url || '') : fromNote ? (fromNote.url || '') : '';
+  $('#gNotes').value = gift ? (gift.notes || '') : '';
+  $('#gDelete').classList.toggle('hidden', !gift);
+  $('#gErr').textContent = '';
+  setDir(gift ? gift.direction : 'given');
+  $('#giftDlg').showModal();
+}
+function checkGiftDupes() {
+  const pid = $('#gPerson').value;
+  if (giftDir !== 'given' || !pid) return ($('#gDupes').innerHTML = '');
+  renderWarnings($('#gDupes'), giftWarnings($('#gTitle').value, pid, giftEditing && giftEditing.id));
+}
+$('#gDir').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDir(b.dataset.dir); });
+$('#gTitle').addEventListener('input', checkGiftDupes);
+$('#gPerson').addEventListener('change', checkGiftDupes);
+$('#giftForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#gErr').textContent = '';
+  const row = { person_id: $('#gPerson').value, direction: giftDir, title: str($('#gTitle').value), occasion: str($('#gOccasion').value),
+    gift_date: $('#gDate').value, price: num($('#gPrice').value), reaction: $('#gReaction').value || null,
+    url: str($('#gUrl').value), notes: str($('#gNotes').value) };
+  if (!row.person_id) return ($('#gErr').textContent = 'Choose who.');
+  if (giftEditing) {
+    const { error } = await sb.from('gf_gifts').update(row).eq('id', giftEditing.id);
+    if (error) return ($('#gErr').textContent = error.message);
+  } else {
+    const { data, error } = await sb.from('gf_gifts').insert(row).select().single();
+    if (error) return ($('#gErr').textContent = error.message);
+    if (giftFromNote) {
+      const { error: e2 } = await sb.from('gf_notes').update({ status: 'gifted', gift_id: data.id }).eq('id', giftFromNote.id);
+      if (e2) $('#globalErr').textContent = 'Gift saved, but the idea could not be ticked off: ' + e2.message;
+    }
+  }
+  $('#giftDlg').close(); await refresh();
+});
+$('#gDelete').addEventListener('click', async () => {
+  if (!giftEditing || !confirm('Delete this gift?')) return;
+  await sb.from('gf_notes').update({ status: 'open', gift_id: null }).eq('gift_id', giftEditing.id);
+  const { error } = await sb.from('gf_gifts').delete().eq('id', giftEditing.id);
+  if (error) return ($('#gErr').textContent = error.message);
+  $('#giftDlg').close(); await refresh();
+});
+
+// ---------- events ----------
+$('#authForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#authErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
+  if (error) $('#authErr').textContent = error.message;
+});
+$('#signOut').addEventListener('click', () => sb.auth.signOut());
+$('#back').addEventListener('click', () => { state.current = null; renderList(); window.scrollTo({ top: 0 }); });
+$$('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$('#addPersonBtn').addEventListener('click', openPersonDlg);
+$('#fab').addEventListener('click', () => openNoteDlg(null));
+$('#pAddNote').addEventListener('click', () => openNoteDlg(null));
+$('#pAddGift').addEventListener('click', () => openGiftDlg(null));
+$('#pAddGift2').addEventListener('click', () => openGiftDlg(null));
+$('#search').addEventListener('input', runSearch);
+$$('dialog').forEach(d => d.addEventListener('click', e => {
+  if (e.target === d || e.target.closest('[data-close]')) d.close();
+}));
+document.addEventListener('click', e => {
+  if (e.target.closest('a[href], dialog')) return;
+  const gf = e.target.closest('[data-gift-from]');
+  if (gf) return openGiftDlg(null, state.notes.find(n => n.id === gf.dataset.giftFrom));
+  const nt = e.target.closest('[data-note]');
+  if (nt) return openNoteDlg(state.notes.find(n => n.id === nt.dataset.note));
+  const gt = e.target.closest('[data-gift]');
+  if (gt) return openGiftDlg(state.gifts.find(g => g.id === gt.dataset.gift));
+  const pp = e.target.closest('[data-person]');
+  if (pp) { state.current = pp.dataset.person; state.tab = 'ideas'; $('#search').value = ''; renderPerson(); window.scrollTo({ top: 0 }); }
+});
+
+// Quick capture from an iOS Shortcut / share sheet: ?q=text&url=link&kind=want&person=Name
+function handleShareParams() {
+  const sp = new URLSearchParams(location.search);
+  if (!sp.has('q') && !sp.has('url')) return;
+  const name = (sp.get('person') || '').toLowerCase();
+  const person = state.people.find(p => p.name.toLowerCase() === name);
+  let body = (sp.get('q') || '').trim(), url = (sp.get('url') || '').trim();
+  if (!url && /^https?:\/\/\S+$/i.test(body)) { url = body; body = ''; }
+  const kind = KINDS[sp.get('kind')] ? sp.get('kind') : 'want';
+  history.replaceState(null, '', location.pathname);
+  openNoteDlg(null, { body, url, kind, person: person && person.id });
+}
+
+let loading = null, handledShare = false;
+sb.auth.onAuthStateChange((_event, session) => {
+  if (!session) { state = { people: [], gifts: [], notes: [], current: null, tab: 'ideas', loaded: false }; $('#title').textContent = 'Gifts'; show('authView'); return; }
+  if (!state.loaded && !loading) loading = refresh().then(() => { if (!handledShare) { handledShare = true; handleShareParams(); } }).finally(() => { loading = null; });
+});
+</script>
+</body>
+</html>
