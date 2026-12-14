@@ -70,6 +70,11 @@
     .nowrap { white-space: nowrap; }
     details summary { cursor: pointer; color: var(--muted); font-size: .85rem; margin-top: .6rem; }
     .search { margin-bottom: 1rem; }
+    .thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #fff; flex: none; }
+    .withthumb { display: flex; gap: .7rem; align-items: flex-start; flex: 1; min-width: 0; }
+    .meta-status { font-size: .8rem; color: var(--muted); display: flex; gap: .6rem; align-items: center; }
+    .meta-status img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; background: #fff; }
+    .meta-status.warnmsg { color: var(--warn); }
   </style>
 </head>
 <body>
@@ -167,10 +172,12 @@
       <button type="button" data-kind="dislike">Dislikes</button>
       <button type="button" data-kind="note">Note</button>
     </div>
+    <label id="nUrlWrap">Link (optional — paste one to fill in the rest)<input type="url" id="nUrl" inputmode="url" placeholder="https://…"></label>
+    <div class="meta-status hidden" id="nMeta"></div>
     <label><span id="nBodyLbl">What they said</span><textarea id="nBody" maxlength="1000" required></textarea></label>
     <div class="grid2" id="nExtras">
-      <label>Link (optional)<input type="url" id="nUrl" inputmode="url"></label>
       <label>Price € (optional)<input type="number" inputmode="decimal" min="0" step="0.01" id="nPrice"></label>
+      <div></div>
     </div>
     <div class="grid2">
       <label>Heard on<input type="date" id="nDate" required></label>
@@ -195,6 +202,8 @@
       <button type="button" data-dir="received">I received</button>
     </div>
     <label><span id="gPersonLbl">To</span><select id="gPerson"></select></label>
+    <label>Link (optional — paste one to fill in the rest)<input type="url" id="gUrl" inputmode="url" placeholder="https://…"></label>
+    <div class="meta-status hidden" id="gMeta"></div>
     <label>What<input type="text" id="gTitle" maxlength="200" required autocomplete="off"></label>
     <div id="gDupes"></div>
     <div class="grid2">
@@ -206,7 +215,6 @@
       <label>Price € (optional)<input type="number" inputmode="decimal" min="0" step="0.01" id="gPrice"></label>
       <label>How it landed<select id="gReaction"><option value="">Not sure yet</option><option value="loved">Loved it</option><option value="liked">Liked it</option><option value="meh">Meh</option></select></label>
     </div>
-    <label>Link (optional)<input type="url" id="gUrl" inputmode="url"></label>
     <label>Notes (optional)<textarea id="gNotes" maxlength="2000"></textarea></label>
     <div class="actions">
       <button class="primary" type="submit">Save</button>
@@ -243,6 +251,62 @@ const daysUntil = d => Math.round((new Date(d + 'T12:00:00') - new Date(today() 
 const num = v => (v === '' || v == null ? null : +v);
 const str = v => (v ?? '').trim() || null;
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : null;
+const META_URL = SUPABASE_URL + '/functions/v1/fetch-product-meta';
+const isLink = v => /^https?:\/\/\S+$/i.test((v || '').trim());
+
+// ---------- link lookup (reuses the Wish List fetch-product-meta function) ----------
+// Fills empty fields (or ones it filled itself earlier) from the product page.
+function linkFiller({ urlEl, statusEl, fields, onImage }) {
+  let last = '', seq = 0, auto = {};
+  const setStatus = (html, warn) => { statusEl.innerHTML = html; statusEl.classList.toggle('hidden', !html); statusEl.classList.toggle('warnmsg', !!warn); };
+  async function lookup(force) {
+    let url = urlEl.value.trim();
+    if (url && !/^https?:\/\//i.test(url) && /^[\w-]+(\.[\w-]+)+(\/|$)/.test(url)) { url = 'https://' + url; urlEl.value = url; }
+    if (!isLink(url) || (url === last && !force)) return;
+    last = url; const my = ++seq;
+    setStatus('Looking up the page…');
+    let d;
+    try {
+      const r = await fetch(META_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url.replace(/^http:/i, 'https:') }) });
+      d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Lookup failed');
+    } catch (e) { if (my === seq) setStatus('Couldn\'t read that page — fill it in yourself.', true); return; }
+    if (my !== seq || urlEl.value.trim() !== url) return;
+    const filled = [];
+    for (const [key, el] of Object.entries(fields)) {
+      let v = d[key];
+      if (key === 'price') v = v != null && (!d.currency || d.currency === 'EUR') ? v : null;
+      if (key === 'description' && v) v = v.replace(/\s+/g, ' ').slice(0, 400);
+      if (key === 'title' && v) v = v.replace(/\s+/g, ' ').slice(0, 200);
+      if (v == null || v === '') continue;
+      if (el.value.trim() === '' || el.value === auto[key]) { el.value = v; auto[key] = el.value; filled.push(key); el.dispatchEvent(new Event('input')); }
+    }
+    const img = safeUrl(d.image);
+    onImage(img);
+    const msgs = [];
+    if (filled.length) msgs.push('Filled in from the page — check it.');
+    if (d.price && d.currency && d.currency !== 'EUR') msgs.push(`Price on the page is ${esc(d.currency)} ${esc(d.price)} — enter the € amount.`);
+    else if (d.warning) msgs.push(esc(d.warning));
+    else if (!filled.length) msgs.push('Nothing new to fill in.');
+    setStatus((img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '') + `<span>${msgs.join(' ')}</span>`, !filled.length || (d.currency && d.currency !== 'EUR'));
+  }
+  urlEl.addEventListener('paste', () => setTimeout(lookup, 0));
+  urlEl.addEventListener('change', () => lookup());
+  urlEl.addEventListener('blur', () => lookup());
+  return {
+    reset(urlVal) { last = urlVal || ''; seq++; auto = {}; setStatus(''); },
+    lookup,
+    // A link pasted into a text field moves to the link field and is looked up.
+    watchForLink(textEl) {
+      textEl.addEventListener('input', () => {
+        if (!isLink(textEl.value)) return;
+        urlEl.value = textEl.value.trim(); textEl.value = ''; urlEl.dispatchEvent(new Event('input')); lookup();
+      });
+    }
+  };
+}
+const thumb = u => safeUrl(u) ? `<img class="thumb" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 let state = { people: [], gifts: [], notes: [], current: null, tab: 'ideas', loaded: false };
@@ -443,7 +507,7 @@ function noteItem(n) {
   const link = safeUrl(n.url) ? ` · <a href="${esc(n.url)}" target="_blank" rel="noopener">link</a>` : '';
   const act = n.kind === 'want' && n.status === 'open' ? `<button class="mini" data-gift-from="${n.id}">Gift it</button>` : '';
   return `<div class="item ${n.status !== 'open' ? 'done' : ''}"><div class="row">
-    <div class="tap" data-note="${n.id}" style="flex:1"><div class="body">${esc(n.body)}</div><div class="meta">${extras.join(' · ')}${link}</div></div>${act}</div></div>`;
+    <div class="tap withthumb" data-note="${n.id}">${thumb(n.image_url)}<div style="min-width:0"><div class="body">${esc(n.body)}</div><div class="meta">${extras.join(' · ')}${link}</div></div></div>${act}</div></div>`;
 }
 
 function renderIdeas(p) {
@@ -473,9 +537,10 @@ function renderGifts(p) {
       const r = g.reaction ? `<span class="tag ${REACTIONS[g.reaction][1]}">${REACTIONS[g.reaction][0]}</span>` : '';
       const dir = g.direction === 'given' ? `<span class="tag good">Gave</span>` : `<span class="tag vio">Received</span>`;
       const link = safeUrl(g.url) ? ` · <a href="${esc(g.url)}" target="_blank" rel="noopener">link</a>` : '';
-      return `<div class="item tap" data-gift="${g.id}"><div class="row"><div>${esc(g.title)}</div><div class="small muted nowrap">${g.price != null ? fmtEur(+g.price) : ''}</div></div>
+      return `<div class="item tap" data-gift="${g.id}"><div class="withthumb">${thumb(g.image_url)}<div style="flex:1;min-width:0">
+        <div class="row"><div>${esc(g.title)}</div><div class="small muted nowrap">${g.price != null ? fmtEur(+g.price) : ''}</div></div>
         <div class="meta">${dir}${r}${esc(g.occasion || '')} · ${fmtShort(g.gift_date)}${link}</div>
-        ${g.notes ? `<div class="meta" style="white-space:pre-wrap">${esc(g.notes)}</div>` : ''}</div>`;
+        ${g.notes ? `<div class="meta" style="white-space:pre-wrap">${esc(g.notes)}</div>` : ''}</div></div></div>`;
     }).join('') + `</div>`;
   }).join('');
 }
@@ -556,7 +621,10 @@ function setTab(tab, silent) {
 }
 
 // ---------- note dialog ----------
-let noteEditing = null, noteKind = 'want';
+let noteEditing = null, noteKind = 'want', noteImage = null;
+const noteLink = linkFiller({ urlEl: $('#nUrl'), statusEl: $('#nMeta'), fields: { title: $('#nBody'), price: $('#nPrice') },
+  onImage: img => { noteImage = img; if (noteKind !== 'want') setKind('want'); } });
+noteLink.watchForLink($('#nBody'));
 function personOptions(sel, selected, allowNew) {
   const act = state.people.filter(p => !p.archived || p.id === selected);
   sel.innerHTML = (selected ? '' : '<option value="">Choose…</option>') + act.map(p => `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
@@ -567,6 +635,8 @@ function setKind(k) {
   $$('#nKind button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === k)));
   $('#nBodyLbl').textContent = KINDS[k].body;
   $('#nExtras').classList.toggle('hidden', k !== 'want');
+  $('#nUrlWrap').classList.toggle('hidden', k !== 'want');
+  if (k !== 'want') $('#nMeta').classList.add('hidden');
   $('#nStatusWrap').classList.toggle('hidden', !noteEditing || k !== 'want');
   checkNoteDupes();
 }
@@ -577,6 +647,8 @@ function openNoteDlg(note, prefill = {}) {
   $('#nNewPersonWrap').classList.add('hidden'); $('#nNewPerson').value = '';
   $('#nBody').value = note ? note.body : (prefill.body || '');
   $('#nUrl').value = note ? (note.url || '') : (prefill.url || '');
+  noteImage = note ? note.image_url : null;
+  noteLink.reset(note ? note.url : '');
   $('#nPrice').value = note && note.price != null ? note.price : '';
   $('#nDate').value = note ? note.noted_on : today();
   $('#nStatus').value = note ? note.status : 'open';
@@ -585,6 +657,7 @@ function openNoteDlg(note, prefill = {}) {
   setKind(note ? note.kind : (prefill.kind || 'want'));
   if (!state.people.length) { $('#nPerson').value = '__new'; $('#nNewPersonWrap').classList.remove('hidden'); }
   $('#noteDlg').showModal();
+  if (!note && prefill.url) noteLink.lookup();
 }
 function checkNoteDupes() {
   const pid = $('#nPerson').value, body = $('#nBody').value;
@@ -610,7 +683,8 @@ $('#noteForm').addEventListener('submit', async e => {
   }
   const want = noteKind === 'want';
   const row = { person_id: pid, kind: noteKind, body: str($('#nBody').value), noted_on: $('#nDate').value,
-    url: want ? str($('#nUrl').value) : null, price: want ? num($('#nPrice').value) : null };
+    url: want ? str($('#nUrl').value) : null, price: want ? num($('#nPrice').value) : null,
+    image_url: want && str($('#nUrl').value) ? noteImage : null };
   if (noteEditing) row.status = want ? $('#nStatus').value : 'open';
   if (noteEditing && row.status === 'open') row.gift_id = null;
   const q = noteEditing ? sb.from('gf_notes').update(row).eq('id', noteEditing.id) : sb.from('gf_notes').insert(row);
@@ -628,7 +702,10 @@ $('#nDelete').addEventListener('click', async () => {
 });
 
 // ---------- gift dialog ----------
-let giftEditing = null, giftDir = 'given', giftFromNote = null;
+let giftEditing = null, giftDir = 'given', giftFromNote = null, giftImage = null;
+const giftLink = linkFiller({ urlEl: $('#gUrl'), statusEl: $('#gMeta'), fields: { title: $('#gTitle'), price: $('#gPrice'), description: $('#gNotes') },
+  onImage: img => { giftImage = img; } });
+giftLink.watchForLink($('#gTitle'));
 function setDir(d) {
   giftDir = d;
   $$('#gDir button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === d)));
@@ -655,6 +732,8 @@ function openGiftDlg(gift, fromNote) {
   $('#gReaction').value = gift ? (gift.reaction || '') : '';
   $('#gUrl').value = gift ? (gift.url || '') : fromNote ? (fromNote.url || '') : '';
   $('#gNotes').value = gift ? (gift.notes || '') : '';
+  giftImage = gift ? gift.image_url : fromNote ? fromNote.image_url : null;
+  giftLink.reset($('#gUrl').value);
   $('#gDelete').classList.toggle('hidden', !gift);
   $('#gErr').textContent = '';
   setDir(gift ? gift.direction : 'given');
@@ -673,6 +752,7 @@ $('#giftForm').addEventListener('submit', async e => {
   const row = { person_id: $('#gPerson').value, direction: giftDir, title: str($('#gTitle').value), occasion: str($('#gOccasion').value),
     gift_date: $('#gDate').value, price: num($('#gPrice').value), reaction: $('#gReaction').value || null,
     url: str($('#gUrl').value), notes: str($('#gNotes').value) };
+  row.image_url = row.url ? giftImage : null;
   if (!row.person_id) return ($('#gErr').textContent = 'Choose who.');
   if (giftEditing) {
     const { error } = await sb.from('gf_gifts').update(row).eq('id', giftEditing.id);
