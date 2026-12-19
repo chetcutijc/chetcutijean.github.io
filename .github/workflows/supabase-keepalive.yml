@@ -1,0 +1,35 @@
+# Keeps the free-plan Supabase projects from auto-pausing after ~7 idle days.
+# Runs a tiny read against each project every 3 days. The keys below are the
+# public (publishable) keys already shipped in the app pages; owner-only RLS means
+# the query returns no rows, but it still counts as database activity.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 4 */3 * *'   # 04:17 UTC every 3rd day
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gear-locker (Gear Locker, Vehicles)
+            url: https://jcheoqzbkfavjwuyesku.supabase.co
+            key: sb_publishable_5xj3YyY41_49kcQ6OQR4dg_lbf1ryRl
+            table: vh_vehicles
+          - name: wishlist (Wishlist, Weight, Health, Gifts, Sunrise)
+            url: https://tomzrvnvdywpffzjiesd.supabase.co
+            key: sb_publishable_tmRffVJ5DSHZ9-hAqKd9Pg_w1LmLfS_
+            table: gf_people
+    steps:
+      - name: Ping ${{ matrix.name }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 \
+            "${{ matrix.url }}/rest/v1/${{ matrix.table }}?select=id&limit=1" \
+            -H "apikey: ${{ matrix.key }}")
+          echo "HTTP $code"
+          # 2xx = awake. Anything else (e.g. 540/503 when paused) fails the run so GitHub emails you.
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
