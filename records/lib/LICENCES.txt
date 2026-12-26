@@ -1,0 +1,4 @@
+supabase-2.121.0.js   @supabase/supabase-js 2.121.0, MIT licence, (c) Supabase
+jspdf-4.2.1.js        jsPDF 4.2.1, MIT licence, (c) James Hall, yWorks GmbH and contributors
+autotable-5.0.9.js    jspdf-autotable 5.0.9, MIT licence, (c) Simon Bengtsson
+sans.ttf, sans-bold.ttf   subset of Liberation Sans 2, SIL Open Font License 1.1, (c) Google Corporation, Red Hat Inc. (https://openfontlicense.org)
