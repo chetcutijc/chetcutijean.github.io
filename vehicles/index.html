@@ -70,6 +70,11 @@
 
   <!-- List -->
   <div id="listView" class="hidden">
+    <div class="card hidden" id="loadFail">
+      <p><strong>Couldn't reach your vehicles.</strong></p>
+      <p class="small muted" id="loadFailWhy" style="margin:.4rem 0 .8rem"></p>
+      <button class="primary" id="retry">Try again</button>
+    </div>
     <div id="vehicles"></div>
     <div id="upcomingWrap" class="hidden">
       <h2>Coming up</h2>
@@ -146,7 +151,7 @@
   <p class="err" id="globalErr"></p>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../lib/supabase-2.121.0.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"></script>
 <script>
 const SUPABASE_URL = 'https://jcheoqzbkfavjwuyesku.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_5xj3YyY41_49kcQ6OQR4dg_lbf1ryRl';
@@ -416,8 +421,18 @@ function setTab(tab) {
   $('#sOdo').placeholder = odo ? fmtNum(odo.v) : '';
 }
 
+// A free database that has gone to sleep can take a minute to answer, or not answer at all:
+// give up after 20 seconds and say so, with a way to try again, rather than a blank page.
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('No answer after ' + ms / 1000 + ' seconds.')), ms))]);
+function showLoadFail(e) {
+  $('#loadFailWhy').textContent = (e && e.message ? e.message + ' ' : '') + 'The database may be waking up after a quiet week: try again in a minute.';
+  $('#loadFail').classList.remove('hidden');
+  $('#vehicles').innerHTML = ''; $('#upcomingWrap').classList.add('hidden');
+  state.current = null; show('listView');
+}
 async function refresh() {
-  try { await load(); } catch (e) { $('#globalErr').textContent = 'Could not load your vehicles: ' + e.message + ' Pull down to reload.'; show('listView'); return; }
+  try { await withTimeout(load(), 20000); } catch (e) { showLoadFail(e); return; }
+  $('#loadFail').classList.add('hidden');
   $('#globalErr').textContent = '';
   if (state.current) { state.current = state.vehicles.find(v => v.id === state.current.id); renderDetail(); }
   else renderList();
@@ -463,8 +478,12 @@ $('#editForm').addEventListener('submit', async e => {
   await refresh(); setTab('edit');
 });
 
-let loading = null;
+let loading = null, authSeen = false;
+$('#retry').addEventListener('click', () => { if (!loading) loading = refresh().finally(() => { loading = null; }); });
+// The sign-in check itself needs the database too: if it hasn't answered in 15 seconds, say so.
+setTimeout(() => { if (!authSeen) showLoadFail(new Error('The sign-in check got no answer.')); }, 15000);
 sb.auth.onAuthStateChange((_event, session) => {
+  authSeen = true;
   if (!session) { state = { vehicles: [], readings: [], services: [], current: null }; $('#title').textContent = 'Vehicles'; show('authView'); return; }
   if (!state.vehicles.length && !loading) loading = refresh().finally(() => { loading = null; });
 });
