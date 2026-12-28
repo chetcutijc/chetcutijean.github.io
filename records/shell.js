@@ -4,7 +4,7 @@
   'use strict';
   if (window.top !== window.self) { document.body.textContent = ''; return; }   // never run inside another page
 
-  const BUILD = '20261226-4b393a';
+  const BUILD = '20261228-d6cf91';
   const URL_ = 'https://jcheoqzbkfavjwuyesku.supabase.co';
   const KEY = 'sb_publishable_5xj3YyY41_49kcQ6OQR4dg_lbf1ryRl';
   const STORE = 'jc-records-session';
