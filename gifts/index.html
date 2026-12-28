@@ -225,7 +225,7 @@
   </form>
 </dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../lib/supabase-2.121.0.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"></script>
 <script>
 const SUPABASE_URL = 'https://tomzrvnvdywpffzjiesd.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_tmRffVJ5DSHZ9-hAqKd9Pg_w1LmLfS_';
@@ -239,7 +239,10 @@ const KINDS = {
 };
 const REACTIONS = { loved: ['Loved it', 'good'], liked: ['Liked it', 'acc'], meh: ['Meh', 'warn'] };
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Signed in for this tab only: TRI, Wishlist and Gifts share one account on one web
+// address, and all three keep the sign-in in the tab, never in lasting storage.
+try { localStorage.removeItem('sb-tomzrvnvdywpffzjiesd-auth-token'); } catch (e) {}
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: window.sessionStorage } });
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

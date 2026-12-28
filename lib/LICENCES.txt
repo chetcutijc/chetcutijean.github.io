@@ -1,0 +1,1 @@
+supabase-2.121.0.js   @supabase/supabase-js 2.121.0, MIT licence, (c) Supabase. The same file and hash as records/lib uses; Gifts, Vehicles and TRI load it.

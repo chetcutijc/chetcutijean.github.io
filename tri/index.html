@@ -33,17 +33,18 @@
     <div id="err"></div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="../lib/supabase-2.121.0.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"></script>
   <script>
     // The dashboard itself is private: it lives in a private Supabase Storage bucket
     // that only your account can read. This public page signs you in, downloads the
-    // latest build and shows it. Signing in to the wishlist on this site signs you in
-    // here too (same account, same browser storage).
+    // latest build and shows it. The sign-in lasts for this tab only (the account is
+    // shared with Wishlist and Gifts on this web address, and all three do the same).
     const SUPABASE_URL = "https://tomzrvnvdywpffzjiesd.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRvbXpydm52ZHl3cGZmemppZXNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2NjM3MDcsImV4cCI6MjEwNTIzOTcwN30.PAkvAX9JgMIQ821B3KvVu8E8ObQVBcQjw9323QOqwtY";
     const BUCKET = "tri";
     const $ = (id) => document.getElementById(id);
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    try { localStorage.removeItem("sb-tomzrvnvdywpffzjiesd-auth-token"); } catch (e) {}
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storage: window.sessionStorage } });
 
     // Used by the dashboard's "Tell Your Coach" and race editor
     window.TRI_STORE = {
