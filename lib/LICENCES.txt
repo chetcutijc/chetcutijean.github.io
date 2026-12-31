@@ -1,1 +1,2 @@
 supabase-2.121.0.js   @supabase/supabase-js 2.121.0, MIT licence, (c) Supabase. The same file and hash as records/lib uses; Gifts, Vehicles and TRI load it.
+overpass-latin.woff2, overpass-latin-ext.woff2   Overpass 6.0.2 (Fontsource), SIL Open Font License 1.1, see overpass-OFL.txt. The Garmin page loads them.
