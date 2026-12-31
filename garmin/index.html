@@ -9,9 +9,10 @@
   <title>Add to Garmin</title>
   <!--
     The "Add to Garmin" button in the Malta hikes artifact opens this page as garmin/#<hike id>.
-    Claude pages can't share files, so this page does it: it hands <hike id>.gpx to the phone's
-    share sheet, and Garmin Connect imports it as a course. No sign-in, nothing is stored.
-    To add a hike: put its GPX here and add a line to HIKES.
+    Claude pages can't hand out files, so this page does. It has to be a download: when a web page
+    opens the iPhone's share sheet itself (navigator.share), Garmin Connect isn't in the list, but
+    it is there for the same file once downloaded (seen on an iPhone, 31 Dec 2026).
+    No sign-in, nothing is stored. To add a hike: put its GPX here and add a line to HIKES.
   -->
   <style>
     @font-face { font-family: Overpass; font-weight: 100 900; font-display: swap; src: url(../lib/overpass-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F; }
@@ -28,14 +29,13 @@
     svg { display: block; width: 100%; height: min(42vh, 340px); margin-block: 14px 18px; overflow: visible; }
     polyline { fill: none; stroke: #fff; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
     circle { fill: #ffd45e; }
-    .go { display: block; width: 100%; min-height: 56px; padding: 8px 16px 5px; border: 0; border-radius: 14px; background: var(--hit); color: var(--on); font: inherit; font-size: 19px; font-weight: 800; text-align: center; text-decoration: none; line-height: 42px; cursor: pointer; }
+    .go { display: block; min-height: 56px; padding: 8px 16px 5px; border-radius: 14px; background: var(--hit); color: var(--on); font-size: 19px; font-weight: 800; text-align: center; text-decoration: none; line-height: 42px; }
     :focus-visible { outline: 3px solid #ffd45e; outline-offset: 3px; }
     main { max-width: 592px; margin-inline: auto; padding: 22px 16px 48px; }
     ol { list-style: none; counter-reset: n; }
     li { counter-increment: n; display: grid; grid-template-columns: 30px 1fr; padding: 9px 0; }
     li::before { content: counter(n); font-weight: 900; font-size: 20px; line-height: 1.2; }
     main p { margin-top: 14px; color: var(--soft); }
-    main a { color: inherit; font-weight: 700; }
     #pick a { display: block; padding: 14px 0 11px; font-size: 19px; font-weight: 800; border-bottom: 1px solid #8894984d; text-decoration: none; color: var(--ink); }
   </style>
 </head>
@@ -44,14 +44,12 @@
     <h1 id="name">Add to Garmin</h1>
     <p id="km"></p>
     <svg id="map" aria-hidden="true" hidden></svg>
-    <button id="share" class="go" type="button" hidden>Add to Garmin Connect</button>
-    <a id="save" class="go" hidden>Save the GPX</a>
+    <a id="save" class="go" hidden>Download the route</a>
   </header>
   <main>
     <nav id="pick" aria-label="Hikes" hidden></nav>
     <ol id="steps" hidden></ol>
     <p id="note" role="status"></p>
-    <p id="other" hidden>Nothing opened? <a id="save2">Save the GPX</a> and share it to Garmin Connect from Files.</p>
   </main>
 
   <script>
@@ -65,16 +63,10 @@
       marsaxlokk: ['Marsaxlokk and St Thomas Bay', 'Marsaxlokk'],
       xlendi: ['Xlendi to Mġarr, Gozo', 'Xlendi to Mgarr'],
     };
-    const SHARE = ['Pick Garmin Connect in the list. It may be called Connect, or be under More.', 'Choose Hiking, then Save.', 'Open the course’s menu and tap Send to Device.'];
-    const SAVE = ['Save the GPX with the button.', 'On connect.garmin.com, open Courses and choose Import.', 'Pick the file, choose Hiking and save. Then send it to the watch.'];
+    const PHONE = ['Download the route, then open it. It’s also in the Files app, under Downloads.', 'Tap Share and pick Garmin Connect.', 'Choose Hiking and save, then send it to the watch.'];
+    const COMPUTER = ['Download the route.', 'On connect.garmin.com, open Training & Planning, then Courses, and choose Import.', 'Pick the file, choose Hiking and save, then send it to the watch.'];
     const $ = (id) => document.getElementById(id);
     const show = (id, on) => $(id).toggleAttribute('hidden', !on);
-    let file = null;
-
-    const steps = (list) => {
-      $('steps').replaceChildren(...list.map((text) => { const li = document.createElement('li'); li.textContent = text; return li; }));
-      show('steps', true);
-    };
 
     // Draws the track so it is clear which hike is about to go, and returns its length in km.
     const draw = (points) => {
@@ -94,8 +86,7 @@
 
     const load = async () => {
       const id = location.hash.slice(1), hike = Object.hasOwn(HIKES, id) && HIKES[id];
-      file = null;
-      for (const part of ['map', 'share', 'save', 'steps', 'other']) show(part, false);
+      for (const part of ['map', 'save', 'steps']) show(part, false);
       $('note').textContent = $('km').textContent = '';
       show('pick', !hike);
       if (!hike) {
@@ -116,18 +107,13 @@
       if (location.hash.slice(1) !== id) return;
       const track = [...new DOMParser().parseFromString(text, 'application/xml').querySelectorAll('trkpt')].map((p) => [Number(p.getAttribute('lat')), Number(p.getAttribute('lon'))]);
       $('km').textContent = draw(track).toFixed(1) + ' km';
-      for (const link of ['save', 'save2']) { $(link).href = id + '.gpx'; $(link).download = hike[1] + '.gpx'; }
-      file = new File([text], hike[1] + '.gpx', { type: 'application/gpx+xml' });
-      const can = Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
-      show('share', can); show('save', !can); show('other', can);
-      steps(can ? SHARE : SAVE);
-      if (!can) $('note').textContent = 'This browser can’t pass files to other apps. On an iPhone or iPad, open this page in Safari.';
+      $('save').href = id + '.gpx';
+      $('save').download = hike[1] + '.gpx';
+      $('steps').replaceChildren(...(matchMedia('(pointer: coarse)').matches ? PHONE : COMPUTER).map((text) => { const li = document.createElement('li'); li.textContent = text; return li; }));
+      show('save', true); show('steps', true);
+      $('note').textContent = 'Each hike needs this once. After that it stays in Garmin Connect, under Courses.';
     };
 
-    $('share').onclick = async () => {
-      try { await navigator.share({ files: [file] }); $('note').textContent = ''; }
-      catch (e) { if (e.name !== 'AbortError') $('note').textContent = 'The share sheet didn’t open. Tap the button again.'; }
-    };
     addEventListener('hashchange', load);
     load();
   }
