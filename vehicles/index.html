@@ -28,6 +28,7 @@
     .name { font-weight: 600; font-size: 1.05rem; color: #fff; }
     .odo { font-size: 1.35rem; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
     .tag { display: inline-block; font-size: .75rem; padding: .1rem .5rem; border-radius: 999px; border: 1px solid currentColor; margin-top: .4rem; margin-right: .3rem; }
+    .due { display: grid; grid-template-columns: auto 1fr; gap: .1rem .7rem; margin-top: .15rem; font-variant-numeric: tabular-nums; }
     .bad { color: var(--bad); } .warn { color: var(--warn); } .good { color: var(--good); }
     button, .btn { font: inherit; border-radius: 9px; border: 1px solid var(--line); background: #262626; color: var(--text); padding: .55rem .9rem; cursor: pointer; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #0b1a26; font-weight: 600; }
@@ -86,7 +87,8 @@
   <div id="detailView" class="hidden">
     <button class="link small" id="back">← All vehicles</button>
     <div class="card" style="margin-top:.5rem">
-      <div class="row"><div><div class="name" id="dName"></div><div class="small muted" id="dDetails"></div></div><div style="text-align:right"><div class="odo" id="dOdo"></div><div class="small" id="dNext"></div><div class="small" id="dNextWhen"></div></div></div>
+      <div class="row"><div><div class="name" id="dName"></div><div class="small muted" id="dDetails"></div></div><div class="odo" id="dOdo"></div></div>
+      <div id="dNext"></div>
       <div id="dDue"></div>
     </div>
 
@@ -160,7 +162,7 @@ const DEFAULT_VEHICLES = [
   { name: 'Honda XL650V Transalp', details: 'Motorcycle', unit: 'km', sort: 2 },
   { name: 'Land Rover Series IIA', details: '4x4', unit: 'mi', sort: 3 }
 ];
-const SOON_DIST = { km: 500, mi: 300 }, SOON_DAYS = 30;
+const SOON_DIST = { km: 500, mi: 300 }, SOON_DAYS = 30, STALE_DAYS = 90;
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = s => document.querySelector(s);
@@ -168,7 +170,14 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const today = () => new Date().toLocaleDateString('en-CA');
 const fmtNum = n => Math.round(n).toLocaleString('en-GB');
 const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const daysUntil = d => Math.round((new Date(d + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
+const fmtMonth = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const daysUntil = d => daysBetween(today(), d);
+const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + Math.round(n)); return x.toLocaleDateString('en-CA'); };
+const addMonths = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setMonth(x.getMonth() + n); return x.toLocaleDateString('en-CA'); };
+const daysOver = n => `${fmtNum(n)} day${n === 1 ? '' : 's'} overdue`;
+// An estimate names a day up to two years out, a month up to ten, then only a year
+const fmtEst = d => { const n = Math.abs(daysUntil(d)); return n <= 730 ? fmtDate(d) : n <= 3650 ? fmtMonth(d) : d.slice(0, 4); };
 
 let state = { vehicles: [], readings: [], services: [], current: null };
 
@@ -203,6 +212,40 @@ function currentOdo(vid) {
   return vals.reduce((a, b) => (b.v > a.v ? b : a));
 }
 
+// Latest mileage, and distance per day over the 12 months of readings up to it. That year ends at the newest
+// reading, not today, so a vehicle that hasn't been logged for a while keeps its most recent use instead of
+// falling back to its lifetime average. The mileage at the start of the year is read off the line between the
+// readings either side of it. `rate` stays null until the readings cover two weeks.
+function usage(vid) {
+  const all = [
+    ...state.readings.filter(x => x.vehicle_id === vid).map(x => ({ v: +x.reading, d: x.date })),
+    ...state.services.filter(x => x.vehicle_id === vid && x.odometer != null).map(x => ({ v: +x.odometer, d: x.date }))
+  ].sort((a, b) => a.d.localeCompare(b.d) || a.v - b.v);
+  if (!all.length) return null;
+  const cur = all.reduce((a, b) => (b.v >= a.v ? b : a)), yearAgo = addDays(cur.d, -365);
+  const pts = all.filter(p => p.d <= cur.d), before = pts.filter(p => p.d <= yearAgo).pop();
+  let from = pts[0];
+  if (before) {
+    const after = pts.find(p => p.d > yearAgo);
+    from = { d: yearAgo, v: before.v + (after.v - before.v) * daysBetween(before.d, yearAgo) / daysBetween(before.d, after.d) };
+  }
+  const span = daysBetween(from.d, cur.d);
+  return { cur, from: from.d, rate: span >= 14 ? Math.max(0, cur.v - from.v) / span : null, stale: daysUntil(cur.d) < -STALE_DAYS };
+}
+
+// A mileage limit: how far off it is, and the calendar date it should be reached at the current rate of use
+function mileageDue(use, mark, unit) {
+  const left = mark - use.cur.v;
+  const date = use.rate ? addDays(use.cur.d, Math.max(-36500, Math.min(36500, left / use.rate))) : null;
+  if (left <= 0) return { level: 'bad', date, dist: left > -.5 ? 'due now' : `${fmtNum(-left)} ${unit} overdue`, when: date && left <= -.5 ? `since about ${fmtEst(date)}` : '' };
+  const days = date ? daysUntil(date) : null, passed = days != null && days < 0;
+  return {
+    level: passed ? 'bad' : left <= SOON_DIST[unit] || (days != null && days <= SOON_DAYS) ? 'warn' : 'good', date,
+    dist: `in ${fmtNum(left)} ${unit}`,
+    when: date ? `est. ${fmtEst(date)}${passed ? ', probably passed' : ''}` : use.rate === 0 ? 'no recent use' : ''
+  };
+}
+
 // Latest service per title (case-insensitive) that has a next-due set
 function dueItems(vid) {
   const seen = new Set(), out = [];
@@ -217,17 +260,15 @@ function dueItems(vid) {
 }
 
 function dueStatus(s, vehicle) {
-  const odo = currentOdo(vehicle.id), parts = [];
+  const use = usage(vehicle.id), parts = [];
   let level = 'good';
   if (s.next_due_distance != null) {
-    const left = +s.next_due_distance - (odo ? odo.v : 0);
-    if (odo == null) parts.push(`at ${fmtNum(s.next_due_distance)} ${vehicle.unit}`);
-    else if (left <= 0) { parts.push(`${fmtNum(-left)} ${vehicle.unit} overdue`); level = 'bad'; }
-    else { parts.push(`in ${fmtNum(left)} ${vehicle.unit}`); if (left <= SOON_DIST[vehicle.unit] && level !== 'bad') level = 'warn'; }
+    if (!use) parts.push(`at ${fmtNum(s.next_due_distance)} ${vehicle.unit}`);
+    else { const m = mileageDue(use, +s.next_due_distance, vehicle.unit); parts.push(m.dist + (m.when ? ` (${m.when})` : '')); level = m.level; }
   }
   if (s.next_due_date) {
     const d = daysUntil(s.next_due_date);
-    if (d < 0) { parts.push(`${-d} days overdue`); level = 'bad'; }
+    if (d < 0) { parts.push(daysOver(-d)); level = 'bad'; }
     else { parts.push(d === 0 ? 'today' : `by ${fmtDate(s.next_due_date)}`); if (d <= SOON_DAYS && level !== 'bad') level = 'warn'; }
   }
   return { level, text: parts.join(' or ') };
@@ -257,24 +298,13 @@ const SCHEDULES = [
             'Spark plugs: check or replace, gap 0.75–0.80 mm', 'Fan belt: check tension'] }
 ];
 const scheduleFor = v => SCHEDULES.find(s => s.match.test(v.name));
-const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + Math.round(n)); return x.toLocaleDateString('en-CA'); };
-const addMonths = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setMonth(x.getMonth() + n); return x.toLocaleDateString('en-CA'); };
 
 function estimateService(v) {
   const sch = scheduleFor(v);
   if (!sch) return null;
-  const pts = [
-    ...state.readings.filter(x => x.vehicle_id === v.id).map(x => ({ v: +x.reading, d: x.date })),
-    ...state.services.filter(x => x.vehicle_id === v.id && x.odometer != null).map(x => ({ v: +x.odometer, d: x.date }))
-  ].sort((a, b) => a.d.localeCompare(b.d) || a.v - b.v);
-  if (!pts.length) return { sch, missing: true };
-  const cur = pts.reduce((a, b) => (b.v > a.v ? b : a));
-  // Rate from the last 12 months (current riding habits); fall back to full history if that window is too thin
-  const recent = pts.filter(p => daysUntil(p.d) >= -365 && p.v <= cur.v);
-  const recentSpan = recent.length ? daysUntil(cur.d) - daysUntil(recent[0].d) : 0;
-  const first = recent.length >= 2 && recentSpan >= 60 && cur.v > recent[0].v ? recent[0] : pts[0];
-  const spanDays = daysUntil(cur.d) - daysUntil(first.d);
-  const rate = spanDays >= 14 && cur.v > first.v ? (cur.v - first.v) / spanDays : null;   // per day
+  const use = usage(v.id);
+  if (!use) return { sch, missing: true };
+  const cur = use.cur;
   const last = state.services.find(s => s.vehicle_id === v.id && /service|oil/i.test(s.title));
   const conv = sch.unit === v.unit ? 1 : (sch.unit === 'km' ? 0.621371 : 1.609344);
   const every = sch.every * conv, firstMark = sch.first * conv;
@@ -284,38 +314,39 @@ function estimateService(v) {
   const index = firstMark ? Math.round((nextMark - firstMark) / every) : Math.round(nextMark / every);
   const monthsSince = last ? -daysUntil(last.date) / 30.4 : 0;
   const isMajor = sch.major.length > 0 && ((index % 2 === 0 && index > 0) || monthsSince >= 2 * sch.months);
-  const left = nextMark - cur.v;
-  const byDist = rate ? addDays(cur.d, left / rate) : null;
+  const mileage = mileageDue(use, nextMark, v.unit);
   const byTime = last ? addMonths(last.date, sch.months) : null;
-  let date = null, basis = '';
-  if (byDist && byTime) { date = byDist < byTime ? byDist : byTime; basis = byDist < byTime ? 'distance' : 'time limit'; }
-  else if (byDist) { date = byDist; basis = 'distance'; }
-  else if (byTime) { date = byTime; basis = 'time limit'; }
+  const date = mileage.date && byTime ? (mileage.date < byTime ? mileage.date : byTime) : mileage.date || byTime;   // whichever comes first
   const items = [...sch.base, ...(isMajor ? sch.major : [])];
   (sch.time || []).forEach(t => items.push(t.text + ` (every ${t.months / 12} years)`));
-  return { sch, cur, rate, last, nextMark, left, date, basis, isMajor, items, needRate: !rate && !last };
+  return { sch, use, last, nextMark, mileage, byTime, date, isMajor, items };
 }
 
-function nextSummary(v, est) {
-  if (!est || est.missing) return null;
-  const u = v.unit, days = est.date ? daysUntil(est.date) : null;
-  const distOver = est.left <= 0, timeOver = days != null && days < 0;
-  const dist = distOver ? `${fmtNum(-est.left)} ${u} overdue` : `in ${fmtNum(est.left)} ${u}`;
-  const when = days == null ? '' : timeOver ? `${-days} days overdue (${est.basis})` : `est. ${fmtDate(est.date)}`;
-  const lvl = distOver || timeOver ? 'bad' : (days != null && days <= 30) ? 'warn' : 'good';
-  return { dist, when, lvl, text: `Service ${dist}${when ? ' · ' + when : ''}` };
+// The limits a service can fall due on, each with its own date. Whichever comes first is the one to book for.
+function dueHtml(est, title = '') {
+  if (!est || est.missing) return '';
+  const { use, mileage, byTime } = est;
+  const rows = [['By mileage', use.stale && mileage.level === 'good' ? '' : mileage.level, mileage.dist + (mileage.when ? ' · ' + mileage.when : '')]];
+  if (byTime) {
+    const n = daysUntil(byTime);
+    rows.push(['By time', n < 0 ? 'bad' : n <= SOON_DAYS ? 'warn' : 'good', fmtDate(byTime) + (n < 0 ? ` · ${daysOver(-n)}` : n === 0 ? ' · today' : '')]);
+  }
+  if (use.stale) rows.push(['Last read', 'warn', `${fmtDate(use.cur.d)} · log a new one`]);
+  return `${title && `<div class="small muted" style="margin-top:.45rem">${title}</div>`}<div class="due small">${rows.map(([k, level, text]) => `<span class="muted">${k}</span><span class="${level}">${esc(text)}</span>`).join('')}</div>`;
 }
 
 function estimateHtml(v, est) {
   if (!est) return '';
   if (est.missing) return '<p class="small muted">Log a mileage reading to estimate the next service.</p>';
-  const u = v.unit, perMonth = est.rate ? fmtNum(est.rate * 30.4) + ' ' + u + '/month' : null;
-  const when = est.date ? `<b>${fmtDate(est.date)}</b> <span class="muted">(by ${est.basis})</span>` : '<span class="muted">date needs a second reading at least 2 weeks apart, or a logged service</span>';
-  const sum = nextSummary(v, est), lvl = sum.lvl;
-  return `<div class="item"><div class="row"><span><b>Next ${est.isMajor ? 'major ' : ''}service</b> at ${fmtNum(est.nextMark)} ${u}</span><span class="small ${lvl}">${sum.dist}${est.date && daysUntil(est.date) < 0 ? ' · ' + (-daysUntil(est.date)) + ' days overdue' : ''}</span></div>
-    <div class="small">Estimated: ${when}${perMonth ? ' · you ride ~' + perMonth : ''}</div>
+  const { use, last, sch } = est, u = v.unit, perMonth = use.rate * 30.4;
+  const how = use.rate == null ? 'Log a second reading at least 2 weeks after the first to get a date by mileage.'
+    : use.rate === 0 ? `No distance was added from ${fmtMonth(use.from)} to ${fmtMonth(use.cur.d)}, so there is no date by mileage.`
+    : `The date by mileage assumes ${perMonth < 1 ? 'under 1' : '~' + fmtNum(perMonth)} ${u} a month, your average from ${fmtMonth(use.from)} to ${fmtMonth(use.cur.d)}.`;
+  return `<div class="item"><div><b>Next ${est.isMajor ? 'major ' : ''}service</b> at ${fmtNum(est.nextMark)} ${u}${last ? ` or ${sch.months} months after ${fmtDate(last.date)}, whichever comes first` : ''}</div>
+    <div style="margin:.5rem 0">${dueHtml(est)}</div>
+    <p class="small muted" style="margin-bottom:.6rem">${how}</p>
     <ul class="small" style="margin:.4rem 0 0 1.1rem">${est.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
-    <div class="small muted" style="margin-top:.4rem">${esc(est.sch.source)}</div>
+    <div class="small muted" style="margin-top:.4rem">${esc(sch.source)}</div>
     ${est.date ? `<button class="link small" data-ics="${v.id}">Add to calendar (+ 1-month reminder)</button>` : ''}</div>`;
 }
 
@@ -351,7 +382,7 @@ function renderList() {
       <div class="row"><div class="name">${esc(v.name)}</div>
         <div class="odo">${odo ? fmtNum(odo.v) + ' <span class="small muted">' + v.unit + '</span>' : '<span class="small muted">No mileage yet</span>'}</div></div>
       <div class="small muted">${last ? 'Last service: ' + esc(last.title) + ', ' + fmtDate(last.date) : 'No services logged'}</div>
-      ${(() => { const e = estimateService(v); const n = nextSummary(v, e); return n ? `<div class="small ${n.lvl}" style="margin-top:.3rem">${esc(n.text)}</div>` : ''; })()}
+      ${dueHtml(estimateService(v), 'Next service due')}
       ${flags}
     </div>`;
   }).join('');
@@ -381,13 +412,10 @@ function renderDetail() {
   const odo = currentOdo(v.id);
   $('#dOdo').innerHTML = odo ? `${fmtNum(odo.v)} <span class="small muted">${v.unit}</span>` : '<span class="small muted">No mileage yet</span>';
   $('#dDue').innerHTML = dueItems(v.id).map(s => { const st = dueStatus(s, v); return `<span class="tag ${st.level}">${esc(s.title)}: ${esc(st.text)}</span>`; }).join('');
-  const sum = nextSummary(v, estimateService(v));
-  $('#dNext').className = 'small ' + (sum ? sum.lvl : '');
-  $('#dNext').textContent = sum ? 'Service ' + sum.dist : '';
-  $('#dNextWhen').className = 'small ' + (sum ? sum.lvl : '');
-  $('#dNextWhen').textContent = sum ? sum.when : '';
+  const est = estimateService(v);
+  $('#dNext').innerHTML = dueHtml(est, 'Next service due');
   document.querySelectorAll('.unit').forEach(el => el.textContent = v.unit);
-  $('#nextService').innerHTML = estimateHtml(v, estimateService(v)) || '<p class="small muted">No schedule for this vehicle.</p>';
+  $('#nextService').innerHTML = estimateHtml(v, est) || '<p class="small muted">No schedule for this vehicle.</p>';
   document.querySelectorAll('[data-ics]').forEach(b => b.addEventListener('click', () => downloadIcs(v)));
   $('#titles').innerHTML = [...new Set(state.services.map(s => s.title))].map(t => `<option value="${esc(t)}">`).join('');
   $('#eName').value = v.name; $('#eDetails').value = v.details || ''; $('#eUnit').value = v.unit;
