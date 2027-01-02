@@ -1,4 +1,4 @@
-# Temporary: which public sources answer a GitHub job that says who it is?
+# Temporary: try the closure check against the real feeds, without saving anything
 name: Hike probe
 on:
   push:
@@ -10,19 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v5
       - run: |
-          ask() { printf '%s\n' "== $1"; curl -sS -L --max-time 40 -A 'MaltaHikes/1.0 (+https://github.com/chetcutijc/chetcutijean.github.io)' -o /tmp/o -w '%{http_code} %{content_type} %{size_download} bytes %{url_effective}\n' "$1" || true; head -c "${2:-160}" /tmp/o 2>/dev/null | tr '\n\r\t' '   '; printf '\n'; rm -f /tmp/o; }
-          ask 'https://www.transport.gov.mt/robots.txt' 300
-          ask 'https://www.gov.mt/robots.txt' 300
-          ask 'https://www.gov.mt/en/Government/DOI/Government%20Gazette/Notice%20to%20Mariners/Pages/2026/06/Mariners1606.aspx' 300
-          ask 'https://www.gov.mt/en/Government/DOI/Government%20Gazette/Notice%20to%20Mariners/Pages/default.aspx' 300
-          ask 'https://www.maltatoday.com.mt/robots.txt' 300
-          ask 'https://tvmnews.mt/en/feed/' 200
-          ask 'https://lovinmalta.com/feed/' 200
-          ask 'https://gozo.news/feed/' 200
-          ask 'https://www.independent.com.mt/rss' 200
-          ask 'https://timesofmalta.com/rss' 200
-          ask 'https://newsbook.com.mt/en/feed/' 200
-          ask 'https://newsbook.com.mt/en/?s=cliff&feed=rss2' 300
-          ask 'https://api.gdeltproject.org/api/v2/doc/doc?query=(cliff%20OR%20rocks%20OR%20collapse)%20sourcecountry:malta&mode=artlist&format=json&maxrecords=20&timespan=3m' 900
-          ask 'https://api.open-meteo.com/v1/forecast?latitude=35.95%2C35.84%2C36.045&longitude=14.37%2C14.47%2C14.27&hourly=temperature_2m%2Cprecipitation_probability%2Cprecipitation%2Cweather_code%2Cwind_gusts_10m%2Cwind_direction_10m&wind_speed_unit=kmh&timezone=Europe%2FMalta&past_days=1&forecast_days=10' 700
+          python3 hikes/tools/notices.py; cat hikes/notices.json
+          python3 - <<'P'
+          import sys; sys.path.insert(0, 'hikes/tools')
+          import notices as n, re, xml.etree.ElementTree as ET
+          for name, url in {**n.FEEDS, 'Newsbook, all about cliffs': 'https://newsbook.com.mt/en/?s=cliff&feed=rss2', 'Newsbook, all about rocks': 'https://newsbook.com.mt/en/?s=unstable+rocks&feed=rss2', 'Gozo News, cliffs': 'https://gozo.news/?s=cliff&feed=rss2', 'Lovin, cliffs': 'https://lovinmalta.com/?s=cliff&feed=rss2'}.items():
+              try:
+                  d = n.fetch(url); items = list(ET.fromstring(d).iter('item')); print('##', name, len(items), 'items', (items[-1].findtext('pubDate') or '')[:26] if items else '', 'to', (items[0].findtext('pubDate') or '')[:26] if items else '')
+                  for i in items[:3]: print('     ', re.sub(r'\s+', ' ', i.findtext('title') or '').strip()[:90], '|', (i.findtext('link') or '')[:70])
+                  for h in n.headlines(d, name): print('   HIT', h['day'], h['title'][:100], h['hikes'])
+              except Exception as e: print('##', name, 'failed', e)
+          P
