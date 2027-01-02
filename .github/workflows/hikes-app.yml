@@ -37,10 +37,25 @@ jobs:
       - name: Run the tests
         run: |
           xcrun simctl bootstatus "$PHONE" -b > /dev/null
-          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO 2>&1 | grep -v "^    t = \|IDETestOperationsObserverDebug\|^$" | tail -400
+          set -o pipefail
+          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
       - name: Keep the screenshots
         if: always()
         run: if [ -d results.xcresult ]; then xcrun xcresulttool export attachments --path results.xcresult --output-path shots; ls shots | wc -l; fi
+      - name: Show me   # temporary
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          python3 - <<'P'
+          import base64, json, subprocess
+          for t in json.load(open('shots/manifest.json')):
+              for a in t['attachments']:
+                  f = a['exportedFileName']
+                  if not f.endswith('.png'): continue
+                  subprocess.run(['sips', '-Z', '1100', '-s', 'format', 'jpeg', '-s', 'formatOptions', '50', 'shots/' + f, '--out', 'small.jpg'], capture_output=True)
+                  b = base64.b64encode(open('small.jpg', 'rb').read()).decode(); print('IMG', a['suggestedHumanReadableName'])
+                  for i in range(0, len(b), 4000): print('B64', b[i:i + 4000])
+          P
       - uses: actions/upload-artifact@v7
         if: always()
         with:

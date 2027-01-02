@@ -48,7 +48,7 @@ final class WalkTests: XCTestCase {
         app.terminate()
         app.launch()
         let carryOn = app.webViews.buttons["Carry on with the walk"].firstMatch
-        XCTAssertTrue(carryOn.waitForExistence(timeout: 20), "the walk was lost")
+        check(carryOn.waitForExistence(timeout: 20), "the walk was lost", in: app)
         photo("8 opened again")
         carryOn.tap()
         for m in stride(from: 1116.0, through: 1160, by: 11) { at(route.spot(m)) }
@@ -65,15 +65,17 @@ final class WalkTests: XCTestCase {
     }
 
     @MainActor func testBSharesTheRoute() {
+        continueAfterFailure = false
         app.launch()
         openSelmun()
         app.webViews.links["Add to Garmin"].firstMatch.tap()
         let save = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 20), "no share sheet")
+        check(save.waitForExistence(timeout: 20), "no share sheet", in: app)
         photo("10 share")
     }
 
     @MainActor func testCLocationOff() throws {
+        continueAfterFailure = false
         at(try Route("selmun").spot(0))
         app.resetAuthorizationStatus(for: .location)
         app.launch()
@@ -91,14 +93,14 @@ final class WalkTests: XCTestCase {
 
     @MainActor private func openSelmun() {
         let area = app.webViews.buttons["Show hikes in Selmun and Xemxija"].firstMatch
-        XCTAssertTrue(area.waitForExistence(timeout: 60), "the page didn’t load")
+        check(area.waitForExistence(timeout: 60), "the page didn’t load", in: app)
         sleep(2)
         if name.contains("PhoneLocked") { photo("1 the start") }
         area.tap()
-        let hike = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Selmun and Mistra'")).firstMatch
-        XCTAssertTrue(hike.waitForExistence(timeout: 10), "no hikes listed")
+        let hike = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Selmun and Mistra'")).firstMatch
+        check(hike.waitForExistence(timeout: 10), "no hikes listed", in: app)
         hike.tap()
-        XCTAssertTrue(app.webViews.buttons["Follow the route"].firstMatch.waitForExistence(timeout: 10), "the hike didn’t open")
+        check(app.webViews.buttons["Follow the route"].firstMatch.waitForExistence(timeout: 10), "the hike didn’t open", in: app)
         sleep(1)
     }
 
@@ -115,15 +117,18 @@ final class WalkTests: XCTestCase {
     }
 
     @MainActor private func heading(_ words: String, line: UInt = #line) {
-        let found = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 20)
-        if !found { photo("problem"); print("PAGE", app.webViews.firstMatch.debugDescription.prefix(6000)) }
-        XCTAssertTrue(found, "the screen doesn’t say “\(words)”", line: line)
+        let text = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        check(text.waitForExistence(timeout: 20), "the screen doesn’t say “\(words)”", in: app, line: line)
     }
 
     @MainActor private func notification(_ words: String, line: UInt = #line) {
-        let found = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 20)
-        if !found { photo("problem"); print("HOME", home.debugDescription.prefix(6000)) }
-        XCTAssertTrue(found, "no notification says “\(words)”", line: line)
+        let text = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        check(text.waitForExistence(timeout: 20), "no notification says “\(words)”", in: home, line: line)
+    }
+
+    @MainActor private func check(_ fine: Bool, _ problem: String, in place: XCUIApplication, line: UInt = #line) {
+        if !fine { photo("problem"); print("SCREEN", place.debugDescription.prefix(9000)) }
+        XCTAssertTrue(fine, problem, line: line)
     }
 
     /// Presses the side button. There is no public way to do it in a test.
