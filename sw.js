@@ -6,7 +6,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((names) => Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))))
+      .then((names) => Promise.all(names.filter((n) => n.startsWith('projects-') && n !== CACHE_NAME).map((n) => caches.delete(n))))  // only its own: hikes/ keeps another here
       .then(() => self.clients.claim())
   );
 });

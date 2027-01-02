@@ -1,0 +1,33 @@
+# Looks twice a day for new falling-rock notices and closures near the walks in hikes/,
+# and saves what it finds in hikes/notices.json. hikes/tools/notices.py says how.
+name: Hike notices
+
+on:
+  schedule:
+    - cron: '23 3,15 * * *'   # 03:23 and 15:23 UTC; GitHub often starts these an hour or more late
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to save notices.json
+
+concurrency: hike-notices
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install pypdf==6.21.4
+      - run: python hikes/tools/notices.py
+      - name: Save what changed
+        run: |
+          if git diff --quiet -- hikes/notices.json; then echo "Nothing to save."; exit 0; fi
+          git config user.name "hike-notices"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Hike notices: $(date -u +'%-d %b, %H:%M') UTC" -- hikes/notices.json
+          git pull --rebase --quiet
+          git push --quiet

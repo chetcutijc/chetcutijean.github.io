@@ -8,10 +8,10 @@
   <meta name="theme-color" content="#052733" media="(prefers-color-scheme: dark)">
   <title>Add to Garmin</title>
   <!--
-    The "Add to Garmin" button in the Malta hikes artifact opens this page as garmin/#<hike id>.
-    Claude pages can't hand out files, so this page does. It has to be a download: when a web page
-    opens the iPhone's share sheet itself (navigator.share), Garmin Connect isn't in the list, but
-    it is there for the same file once downloaded (seen on an iPhone, 31 Dec 2026).
+    The "Add to Garmin" button in ../hikes/ and in the Malta hikes artifact opens this page as
+    garmin/#<hike id>. It has to be a download: when a web page opens the iPhone's share sheet itself
+    (navigator.share), Garmin Connect isn't in the list, but it is there for the same file once
+    downloaded (seen on an iPhone in Safari, 31 Dec 2026). The iPhone app shares the file itself.
     No sign-in, nothing is stored. To add a hike: put its GPX here and add a line to HIKES.
   -->
   <style>
@@ -36,6 +36,7 @@
     li { counter-increment: n; display: grid; grid-template-columns: 30px 1fr; padding: 9px 0; }
     li::before { content: counter(n); font-weight: 900; font-size: 20px; line-height: 1.2; }
     main p { margin-top: 14px; color: var(--soft); }
+    main p a { color: inherit; display: inline-block; min-height: 32px; }
     #pick a { display: block; padding: 14px 0 11px; font-size: 19px; font-weight: 800; border-bottom: 1px solid #8894984d; text-decoration: none; color: var(--ink); }
   </style>
 </head>
@@ -50,6 +51,8 @@
     <nav id="pick" aria-label="Hikes" hidden></nav>
     <ol id="steps" hidden></ol>
     <p id="note" role="status"></p>
+    <p id="safari" hidden>Opened from the Home Screen? If the download has nowhere to go, <a>open this page in Safari</a> and try there.</p>
+    <p><a id="back" href="../hikes/">Back to the hikes</a></p>
   </main>
 
   <script>
@@ -129,7 +132,8 @@
 
     const load = async () => {
       const id = location.hash.slice(1), hike = Object.hasOwn(HIKES, id) && HIKES[id];
-      for (const part of ['map', 'save', 'steps']) show(part, false);
+      for (const part of ['map', 'save', 'steps', 'safari']) show(part, false);
+      $('back').href = '../hikes/' + (hike ? '#' + id : '');
       $('note').textContent = $('km').textContent = '';
       show('pick', !hike);
       if (!hike) {
@@ -154,6 +158,9 @@
       $('save').download = hike[1] + '.gpx';
       $('steps').replaceChildren(...(matchMedia('(pointer: coarse)').matches ? PHONE : COMPUTER).map((text) => { const li = document.createElement('li'); li.textContent = text; return li; }));
       show('save', true); show('steps', true);
+      // a page opened from a Home Screen icon has no Safari around it, and its downloads can go missing
+      show('safari', navigator.standalone === true);
+      $('safari').querySelector('a').href = 'x-safari-' + location.href;
       $('note').textContent = 'Each hike needs this once. After that it stays in Garmin Connect, under Courses.';
     };
 

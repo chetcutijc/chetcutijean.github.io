@@ -1,0 +1,18 @@
+{
+  "name": "Malta Hikes",
+  "short_name": "Malta Hikes",
+  "description": "49 walks in Malta, Gozo and Comino, with the weather for the hours you walk, a live map and a lunch picker.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b6580",
+  "theme_color": "#0b6580",
+  "categories": ["sports", "travel", "navigation"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
