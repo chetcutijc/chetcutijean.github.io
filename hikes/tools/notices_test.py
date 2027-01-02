@@ -33,7 +33,8 @@ class Notices(unittest.TestCase):
             ("Rockfall closes road in Sicily", "https://a.mt/5", "Cliffs fell."),
             ("St Peter's Pool sealed off over cliff danger", "http://a.mt/6", "Not https."),
             ("Public works closes off St Peter’s Pool over cliff danger", "https://a.mt/7", "Fences are up."),
-            ("Dwejra Lines path blocked by fallen wall", "https://a.mt/8", "Walkers asked to go round.")), "Newsbook")
+            ("Dwejra Lines path blocked by fallen wall", "https://a.mt/8", "Walkers asked to go round."),
+            ("Man hurt after falling from Żurrieq cliff", "https://a.mt/9", "He fell at Wied Fulija.")), "Newsbook")
         self.assertEqual([i["url"][-1] for i in h], ["1", "2", "7", "8"]); self.assertIn("selmun", h[0]["hikes"]); self.assertEqual(h[1]["hikes"], ["comino"]); self.assertIn("delimara", h[2]["hikes"])
         self.assertNotIn("dwejrag", h[3]["hikes"]); self.assertIn("lines", h[3]["hikes"]); self.assertEqual(h[0]["day"], "2027-01-02")
 

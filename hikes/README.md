@@ -25,7 +25,7 @@ The font comes from `../lib/` and the GPX files from `../garmin/`. The iPhone ap
 ## What it uses
 
 - **Forecast:** [open-meteo.com](https://open-meteo.com/), hour by hour for three spots, free for non-commercial use, no key. Fetched when the page opens if the last one is over an hour old, and on Refresh.
-- **News of closures:** `.github/workflows/hike-notices.yml` runs `tools/notices.py` four times a day. It reads the feeds of Newsbook, Times of Malta, TVM News, Lovin Malta and Gozo News for headlines that name a place on a walk and say that something fell, closed or is dangerous there. If a feed can’t be read, the page says so.
+- **News of closures:** `.github/workflows/hike-notices.yml` runs `tools/notices.py` four times a day. It reads the feeds of Newsbook, Times of Malta, Lovin Malta and Gozo News for headlines that name a place on a walk and say that something fell, closed or is dangerous there. If a feed can’t be read, the page says so.
 - **Official falling-rock areas:** Transport Malta publishes them as [local notices to mariners](https://www.transport.gov.mt/maritime/notices-to-mariners/local-notice-to-mariners-2336). Its website turns automatic checks away, so someone has to look. Notices 205 and 213 of 2026 are built into the routes. For a newer one, save its text, run `python tools/notices.py measure notice.txt` to see which walks it touches, and add it to `official.json`. Change `looked` each time you check.
 - **Map:** OpenStreetMap as of 27 March 2026, with heights from the Copernicus surface model. Nobody has walked these exact lines to check them.
 

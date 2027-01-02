@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "notices.json"
 OFFICIAL = HERE.parent / "official.json"
 FEEDS = {
-    "Newsbook": "https://newsbook.com.mt/en/feed/", "Times of Malta": "https://rss.timesofmalta.com/", "TVM News": "https://tvmnews.mt/en/feed/",
+    "Newsbook": "https://newsbook.com.mt/en/feed/", "Times of Malta": "https://rss.timesofmalta.com/",
     "Lovin Malta": "https://lovinmalta.com/feed/", "Gozo News": "https://gozo.news/feed/",
 }
 NEAR = 120          # metres from a track to an official area
@@ -121,7 +121,7 @@ PLACES = {
     r"dahlet qorrot|sopu": "qorrot qalacoast", r"comino|kemmuna|blue lagoon|crystal lagoon": "comino",
 }
 WHAT = re.compile(r"\b(rocks?|cliffs?|boulders?|caves?|arch|paths?|footpath|trail|walkway|bay|beach|coast\w*|valley|shore\w*|area|road|access|site|park)\b")
-WOE = re.compile(r"collaps|rock ?fall|landslide|\bfall(ing|s|en)?\b|\bfell\b|clos(ed|es|ure|ing)\b|cordon|sealed? off|fenced? off|no[- ]entry|off[- ]limits|out of bounds|unstable|\bcrack|danger|hazard|\bunsafe|blaze|wildfire|grass fire|unexploded|blocked")
+WOE = re.compile(r"collaps|rock ?fall|landslide|\bfall(ing|s|en)? (rock|stone|boulder|debris|wall|tree)|\b(rock|stone|boulder|debris|rubble|cliff|wall|tree)s?( face)? (have |has )?(fall|fell)|clos(ed|es|ure|ing)\b|cordon|sealed? off|fenced? off|no[- ]entry|off[- ]limits|out of bounds|unstable|\bcrack|danger|hazard|\bunsafe|blaze|wildfire|grass fire|unexploded|blocked")
 NOT = re.compile(r"\b(football|stocks?|shares|exchange|bank|court|election|sentenced|murder|homicide|drunk|overdose|airspace|missile)\b")
 
 def plain(s):
