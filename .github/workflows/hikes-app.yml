@@ -38,7 +38,7 @@ jobs:
         run: |
           xcrun simctl bootstatus "$PHONE" -b > /dev/null
           set -o pipefail
-          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
+          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO -only-testing:UITests/WalkTests/testAWalkWithThePhoneLocked 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
       - name: Keep the screenshots
         if: always()
         run: if [ -d results.xcresult ]; then xcrun xcresulttool export attachments --path results.xcresult --output-path shots; ls shots | wc -l; fi

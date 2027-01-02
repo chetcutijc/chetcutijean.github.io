@@ -16,11 +16,11 @@ final class WalkTests: XCTestCase {
         openSelmun()
         photo("2 the hike")
         app.webViews.buttons["Follow the route"].firstMatch.tap()
-        XCTAssertTrue(home.alerts.buttons["Allow While Using App"].waitForExistence(timeout: 20), "no question about location")
+        check(home.buttons["Allow While Using App"].firstMatch.waitForExistence(timeout: 20), "no question about location", in: home)
         photo("3 location")
-        home.alerts.buttons["Allow While Using App"].tap()
-        XCTAssertTrue(home.alerts.buttons["Allow"].waitForExistence(timeout: 20), "no question about notifications")
-        home.alerts.buttons["Allow"].tap()
+        home.buttons["Allow While Using App"].firstMatch.tap()
+        check(home.buttons["Allow"].firstMatch.waitForExistence(timeout: 20), "no question about notifications", in: home)
+        home.buttons["Allow"].firstMatch.tap()
 
         // on screen
         for m in stride(from: 640.0, through: 830, by: 11) { at(route.spot(m)) }
@@ -81,8 +81,8 @@ final class WalkTests: XCTestCase {
         app.launch()
         openSelmun()
         app.webViews.buttons["Follow the route"].firstMatch.tap()
-        XCTAssertTrue(home.alerts.buttons["Don’t Allow"].waitForExistence(timeout: 20), "no question about location")
-        home.alerts.buttons["Don’t Allow"].tap()
+        check(home.buttons["Don’t Allow"].firstMatch.waitForExistence(timeout: 20), "no question about location", in: home)
+        home.buttons["Don’t Allow"].firstMatch.tap()
         heading("Location is off")
         XCTAssertTrue(app.webViews.buttons["Settings"].firstMatch.exists)
         photo("11 location off")

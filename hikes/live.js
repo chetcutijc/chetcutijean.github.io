@@ -47,7 +47,7 @@ const Live = (() => {
     const make = (t, go, main) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (main) b.className = 'main'; b.onclick = go; return b; };
     const list = asking ? [make('Keep going', () => ask(false), true), ...(v.walked > 800 ? [make('Stop and save', () => close(true))] : []), make('Stop', () => close(false))]
       : v.phase === 'done' ? [make('Save the walk', () => close(true), true), make('Keep going', again), make('Close', () => close(false))]
-        : [...(phone && phone.settings && (refused || mute) ? [make('Settings', phone.settings, true)] : []), make('Stop', () => v.at === null && !v.walked ? close(false) : ask(true)), make(sound ? 'Sound on' : 'Sound off', () => { sound = !sound; if (phone) phone.sound(sound); if (sound) beep('back'); keys(); }), make('Help', help)];
+        : [...(phone && phone.settings && (refused || mute) ? [make('Settings', phone.settings, true)] : []), make('Stop', () => v.at === null && !v.walked ? close(false) : ask(true)), ...(refused ? [] : [make(sound ? 'Sound on' : 'Sound off', () => { sound = !sound; if (phone) phone.sound(sound); if (sound) beep('back'); keys(); })]), make('Help', help)];
     $('keys').replaceChildren(...list);
     $('ltip').textContent = asking || v.phase === 'done' ? '' : phone ? refused ? '' : mute ? 'Notifications are off, so it can’t warn you with the phone locked. Turn them on for Malta Hikes in Settings.' : 'You can lock the phone. It buzzes if you leave the route.' : awake ? 'Keep this screen open. If the phone locks, following stops until you open it again.' : 'This phone won’t let a page keep the screen on, so set Auto-Lock to Never while you walk.';
   };
