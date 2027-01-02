@@ -9,7 +9,7 @@ final class Alerts {
     enum Tone: String { case off, risk, back, quiet }
 
     var sound = true
-    private(set) var allowed = true
+    private(set) var allowed: Bool?      // nil until you've been asked
     private var asking: Task<Bool, Never>?
     private var player: AVAudioPlayer?
 
@@ -52,6 +52,7 @@ final class Alerts {
     private static let latest = "latest", lost = "lost"
 
     private func add(_ tone: Tone, _ title: String, _ body: String, after seconds: TimeInterval? = nil) {
+        guard allowed == true else { return }      // if one comes before the answer, iOS 27 goes on turning them away
         let note = UNMutableNotificationContent()
         note.title = title
         note.body = body

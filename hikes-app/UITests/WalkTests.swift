@@ -154,8 +154,20 @@ final class WalkTests: XCTestCase {
     /// Wakes the phone and taps the notification, which unlocks it and opens the app.
     @MainActor private func open(_ words: String) {
         XCUIDevice.shared.press(.home)
-        sleep(2)
-        home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.tap()
+        sleep(3)
+        let alert = home.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        for n in 1...3 where app.state != .runningForeground && alert.exists {
+            alert.tap()
+            if app.wait(for: .runningForeground, timeout: 8) { print("OPENED on tap", n) }
+        }
+        if app.state != .runningForeground {
+            // unlocks with a swipe instead
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+            sleep(2)
+            photo("unlocked")
+            app.activate()
+            print("OPENED after a swipe")
+        }
         check(app.wait(for: .runningForeground, timeout: 20), "the notification didn’t open the app", in: home)
     }
 

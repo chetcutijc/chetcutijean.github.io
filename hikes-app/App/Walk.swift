@@ -53,7 +53,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         save()
         start()
         await alerts.prepare()
-        Diary.add("following, with notifications \(alerts.allowed ? "on" : "off")")
+        Diary.add("following, with notifications \(alerts.allowed == true ? "on" : "off")")
         push()
     }
 
@@ -135,7 +135,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
                 alert(event, trail.view)
                 if event.kind == "done" { gps.stopUpdatingLocation() }
             }
-            if trail.view?.phase == "done" { alerts.expectNothing() } else if fix.horizontalAccuracy <= 65, sure.timeIntervalSinceNow < -min(30, patience / 4) { sure = .now; alerts.expectMore(within: patience) }
+            if trail.view?.phase == "done" { alerts.expectNothing() } else if fix.horizontalAccuracy <= 65, sure.timeIntervalSinceNow < -min(30, patience / 4) { if alerts.allowed == true { sure = .now; alerts.expectMore(within: patience) } }
         }
         if happened || saved.timeIntervalSinceNow < -10 { save() }
         rest()
@@ -164,7 +164,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         let fresh = news.filter { $0.at.timeIntervalSinceNow > -60 }.map(\.event)
         news = []
         let events = String(decoding: (try? JSONEncoder().encode(fresh)) ?? Data("[]".utf8), as: UTF8.self)
-        tell(#"{"state":\#(trail.state),"events":\#(events),"heading":\#(heading.map { "\($0)" } ?? "null"),"mute":\#(!alerts.allowed)}"#)
+        tell(#"{"state":\#(trail.state),"events":\#(events),"heading":\#(heading.map { "\($0)" } ?? "null"),"mute":\#(alerts.allowed == false)}"#)
     }
 
     /// The date in Malta, as the web app writes it
