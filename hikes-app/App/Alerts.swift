@@ -47,7 +47,9 @@ final class Alerts {
 
 /// What a notification says. The web page words the same things for the screen in hikes/live.js.
 struct Words: Equatable {
-    var tone: Alerts.Tone, title: String, body: String
+    var tone: Alerts.Tone
+    var title: String
+    var body: String
 
     /// Nil for what isn't worth a buzz.
     init?(_ event: Trail.Event, _ view: Trail.View?) {

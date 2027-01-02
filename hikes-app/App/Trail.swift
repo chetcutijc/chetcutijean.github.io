@@ -6,16 +6,27 @@ final class Trail {
     /// Something that just happened: join, off, back, stop, risk or done. route.js explains each.
     struct Event: Codable, Equatable {
         var kind: String
-        var metres: Double?, direction: String?, again: Bool?
-        var name: String?, lunch: Bool?, length: Double?
+        var metres: Double?
+        var direction: String?
+        var again: Bool?
+        var name: String?
+        var lunch: Bool?
+        var length: Double?
 
         enum CodingKeys: String, CodingKey { case kind, metres, direction = "where", again, name, lunch, length }
     }
 
     /// Where you are on the route, for the words in a notification.
     struct View: Decodable {
-        struct Next: Decodable { var name: String?, metres: Double }
-        var phase: String, left: Double, next: Next, off: Double, walked: Double
+        struct Next: Decodable {
+            var name: String?
+            var metres: Double
+        }
+        var phase: String
+        var left: Double
+        var next: Next
+        var off: Double
+        var walked: Double
     }
 
     struct Fault: Error, CustomStringConvertible { var description: String }
