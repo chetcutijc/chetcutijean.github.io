@@ -3,7 +3,7 @@
 
   The forecast comes hour by hour from open-meteo.com (free, no key) for three spots, so a verdict can
   look at the hours you would be walking. Notices come from notices.json, which a job on GitHub
-  refreshes twice a day (see tools/notices.py). Nothing here touches the page.
+  refreshes four times a day (see tools/notices.py). Nothing here touches the page.
 */
 const Outside = (() => {
   const SPOTS = { north: [35.95, 14.37], south: [35.84, 14.47], gozo: [36.045, 14.27] };
@@ -79,11 +79,10 @@ const Outside = (() => {
   const sift = (v, known) => {
     if (!v || !Array.isArray(v.items) || !Number.isFinite(Date.parse(v.checked))) throw new Error('The notices came back garbled');
     return {
-      checked: Date.parse(v.checked), missing: (Array.isArray(v.missing) ? v.missing : []).slice(0, 6).map((x) => clean(x, 40)),
+      checked: Date.parse(v.checked), looked: /^\d{4}-\d\d-\d\d$/.test(v.looked) ? v.looked : '', missing: (Array.isArray(v.missing) ? v.missing : []).slice(0, 8).map((x) => clean(x, 40)),
       items: v.items.slice(0, 80).map((n) => ({
         official: n.kind === 'official', title: clean(n.title, 160), from: clean(n.from, 40), day: /^\d{4}-\d\d-\d\d$/.test(n.day) ? n.day : '', url: safe(n.url),
         hikes: Object.fromEntries((Array.isArray(n.hikes) ? n.hikes.map((id) => [id, null]) : Object.entries(n.hikes || {})).filter(([id]) => known.includes(id)).map(([id, m]) => [id, Number.isFinite(m) ? Math.round(m) : null])),
-        everywhere: n.everywhere === true,
       })).filter((n) => n.title && n.day),
     };
   };

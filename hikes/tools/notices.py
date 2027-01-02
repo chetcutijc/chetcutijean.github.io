@@ -1,26 +1,29 @@
-"""Looks for new closures and falling rocks near the walks, and writes them to ../notices.json.
+"""Looks for closures near the walks, and writes them to ../notices.json.
 
-GitHub runs this twice a day (.github/workflows/hike-notices.yml). It reads:
-  - Transport Malta's local notices to mariners, where the official falling-rock areas are published.
-    The corners of a new area are measured against every track, so only the walks beside it are flagged.
-  - the news feeds of Newsbook and MaltaToday, for headlines that name a place on a walk and say that
-    something fell, closed or is dangerous there.
+GitHub runs this four times a day (.github/workflows/hike-notices.yml). It puts together:
+  - headlines from Maltese news feeds that name a place on a walk and say that something fell, closed
+    or is dangerous there;
+  - ../official.json, the falling-rock areas that Transport Malta published after the routes were checked.
+    Its website turns automated visitors away, so that list is kept by hand, with the day someone last
+    looked: https://www.transport.gov.mt/maritime/notices-to-mariners/local-notice-to-mariners-2336
+    To see which walks a new area touches, save the notice's text and run
+      python notices.py measure notice.txt
 
-Notices 205 and 213 of 2026 are already in the routes and their warnings, so they are not repeated.
-If a source can't be read, its name goes under "missing" and the page says so; what was known stays.
+If a feed can't be read, its name goes under "missing" and the page says so; what was known stays.
 """
 import html, json, math, re, sys, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.parse import urljoin
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "notices.json"
-LIST = "https://www.transport.gov.mt/maritime/notices-to-mariners/local-notice-to-mariners-2336"
-FEEDS = {"Newsbook": "https://newsbook.com.mt/en/feed/", "MaltaToday": "https://www.maltatoday.com.mt/rss/"}
-DONE = {"205 of 2026", "213 of 2026"}
+OFFICIAL = HERE.parent / "official.json"
+FEEDS = {
+    "Newsbook": "https://newsbook.com.mt/en/feed/", "Times of Malta": "https://rss.timesofmalta.com/",
+    "Lovin Malta": "https://lovinmalta.com/feed/", "Gozo News": "https://gozo.news/feed/",
+}
 NEAR = 120          # metres from a track to an official area
 KEEP = 60           # days a headline stays
 
@@ -68,17 +71,7 @@ def beside(points, tracks):
         if d <= NEAR: out[walk] = round(d)
     return out
 
-# ---- Transport Malta ----
-def listing(page):
-    """the notices on the page: number, title, day, address"""
-    out = []
-    for href, body in re.findall(r'<a\b[^>]*href="([^"]*filestreaming\.asp\?fileid=\d+)"[^>]*>(.*?)</a>', page, re.S | re.I):
-        text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", body))).strip()
-        m = re.match(r"(.*?)\s*\b(\d{1,3}) of (20\d\d) \| (\d\d)/(\d\d)/(20\d\d)", text)
-        if m: out.append({"no": f"{int(m[2])} of {m[3]}", "title": m[1].strip(" -"), "day": f"{m[6]}-{m[5]}-{m[4]}", "url": urljoin(LIST, html.unescape(href))})
-    return out
-
-ROCKS = re.compile(r"falling rock|rock ?fall|collaps|landslide|unstable|danger to falling|danger of falling", re.I)
+# ---- official areas ----
 SPOT = re.compile(r"(3[56])\s*[°º˚ ]\s*(\d{1,2}[.,]\d{1,4})\s*['’′´]?\s*N?\W{0,12}0?(14)\s*[°º˚ ]\s*(\d{1,2}[.,]\d{1,4})")
 
 def corners(text):
@@ -87,36 +80,25 @@ def corners(text):
     out = [(int(a) + num(b) / 60, int(c) + num(d) / 60) for a, b, c, d in SPOT.findall(text) if num(b) < 60 and num(d) < 60]
     return [p for p in out if 35.78 < p[0] < 36.1 and 14.1 < p[1] < 14.62]
 
-def read_pdf(data):
-    import io
-    from pypdf import PdfReader
-    return "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages)
+def measure(text, tracks):
+    """{walk: metres} for a notice's text; corners far apart are taken as separate areas"""
+    spots = corners(text); areas = []
+    for p in spots:
+        a = xy(p); b = xy(areas[-1][-1]) if areas else None
+        if b and math.hypot(a[0] - b[0], a[1] - b[1]) <= 1500: areas[-1].append(p)
+        else: areas.append([p])
+    near = {}
+    for a in areas:
+        for walk, d in beside(a, tracks).items(): near[walk] = min(d, near.get(walk, d))
+    return len(spots), len(areas), near
 
-def official(get, tracks, log):
-    page = get(LIST).decode("utf-8", "replace"); rows = listing(page)
-    if len(rows) < 5: raise ValueError(f"only {len(rows)} notices on the page, so its layout may have changed")
-    out = []
-    for r in rows:
-        if r["no"] in DONE or not ROCKS.search(r["title"]): continue
-        item = {"kind": "official", "from": "Transport Malta", "title": f'{r["title"]} (notice {r["no"]})', "day": r["day"], "url": r["url"]}
-        try:
-            spots = corners(read_pdf(get(r["url"])))
-            if not spots: raise ValueError("no positions in it")
-            # far-apart corners are separate areas
-            areas = [[spots[0]]]
-            for p in spots[1:]:
-                a, b = xy(p), xy(areas[-1][-1])
-                if math.hypot(a[0] - b[0], a[1] - b[1]) > 1500: areas.append([p])
-                else: areas[-1].append(p)
-            near = {}
-            for a in areas:
-                for walk, d in beside(a, tracks).items(): near[walk] = min(d, near.get(walk, d))
-            log(f'notice {r["no"]}: {len(spots)} corners, {len(areas)} areas, beside {near or "no walk"}')
-            if near: out.append({**item, "hikes": near})
-        except Exception as e:
-            log(f'notice {r["no"]} could not be measured: {e}')
-            out.append({**item, "hikes": {}, "everywhere": True})
-    return out
+def official(tracks):
+    v = json.loads(OFFICIAL.read_text(encoding="utf-8")); out = []
+    for i in v["items"]:
+        unknown = set(i["hikes"]) - set(tracks)
+        if unknown or not re.fullmatch(r"\d{4}-\d\d-\d\d", i["day"]) or not i["url"].startswith("https://"): raise SystemExit(f"official.json: check {i['title']!r} {unknown or ''}")
+        out.append({"kind": "official", "from": "Transport Malta", "title": i["title"], "day": i["day"], "url": i["url"], "hikes": i["hikes"]})
+    return v["looked"], out
 
 # ---- the news ----
 PLACES = {
@@ -139,7 +121,7 @@ PLACES = {
     r"dahlet qorrot|sopu": "qorrot qalacoast", r"comino|kemmuna|blue lagoon|crystal lagoon": "comino",
 }
 WHAT = re.compile(r"\b(rocks?|cliffs?|boulders?|caves?|arch|paths?|footpath|trail|walkway|bay|beach|coast\w*|valley|shore\w*|area|road|access|site|park)\b")
-WOE = re.compile(r"collaps|rock ?fall|landslide|\bfall(ing|s|en)?\b|\bfell\b|clos(ed|es|ure|ing)\b|cordon|sealed? off|fenced? off|no[- ]entry|off[- ]limits|out of bounds|unstable|\bcrack|danger|hazard|\bunsafe|blaze|wildfire|grass fire|unexploded|blocked")
+WOE = re.compile(r"collaps|rock ?fall|landslide|\bfall(ing|s|en)? (rock|stone|boulder|debris|wall|tree)|\b(rock|stone|boulder|debris|rubble|cliff|wall|tree)s?( face)? (have |has )?(fall|fell)|clos(ed|es|ure|ing)\b|cordon|sealed? off|fenced? off|no[- ]entry|off[- ]limits|out of bounds|unstable|\bcrack|danger|hazard|\bunsafe|blaze|wildfire|grass fire|unexploded|blocked")
 NOT = re.compile(r"\b(football|stocks?|shares|exchange|bank|court|election|sentenced|murder|homicide|drunk|overdose|airspace|missile)\b")
 
 def plain(s):
@@ -169,30 +151,30 @@ def fetch(url):
     with urllib.request.urlopen(req, timeout=60) as r: return r.read(8_000_000)
 
 def check(get, old, now, log=print):
-    tracks = walks(); missing = []; items = []
+    tracks = walks(); missing = []
     if len(tracks) != 49: raise SystemExit(f"read {len(tracks)} walks from data.js, not 49")
-    was = old.get("items", [])
-    try: items += official(get, tracks, log)
-    except Exception as e:
-        log(f"Transport Malta: {e}"); missing.append("Transport Malta"); items += [i for i in was if i["kind"] == "official"]
-    news = {i["url"]: i for i in was if i["kind"] == "news"}
+    looked, items = official(tracks)
+    news = {i["url"]: i for i in old.get("items", []) if i["kind"] == "news"}
     for name, url in FEEDS.items():
         try:
-            got = headlines(get(url), name); log(f"{name}: {len(got)} about a walk")
-            for i in got: news[i["url"]] = i
+            data = get(url); got = headlines(data, name); log(f"{name}: {data.count(b'<item')} stories, {len(got)} about a walk")
+            for i in got: log("   " + i["title"] + " -> " + ", ".join(i["hikes"])); news[i["url"]] = i
         except Exception as e: log(f"{name}: {e}"); missing.append(name)
     since = (now - timedelta(days=KEEP)).date().isoformat()
     items += sorted((i for i in news.values() if i["day"] >= since), key=lambda i: i["day"], reverse=True)
-    return {"checked": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "missing": missing, "items": items}
+    return {"checked": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "looked": looked, "missing": missing, "items": items}
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "measure":
+        n, areas, near = measure(Path(sys.argv[2]).read_text(encoding="utf-8"), walks())
+        print(f"{n} corners in {areas} areas.", "Beside: " + json.dumps(near) if near else f"No walk within {NEAR} m."); return
     now = datetime.now(timezone.utc).replace(microsecond=0)
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     new = check(fetch, old, now)
-    if len(new["missing"]) == 1 + len(FEEDS): sys.exit("nothing could be read, so the file stays as it was")
-    same = all(old.get(k) == new[k] for k in ("missing", "items"))
+    if len(new["missing"]) == len(FEEDS): sys.exit("no feed could be read, so the file stays as it was")
+    same = all(old.get(k) == new[k] for k in ("looked", "missing", "items"))
     last = datetime.fromisoformat(old["checked"].replace("Z", "+00:00")) if old.get("checked") else None
-    if same and last and now - last < timedelta(hours=20): print("nothing new, checked", old["checked"]); return
+    if same and last and now - last < timedelta(hours=20): print("nothing new since", old["checked"]); return
     OUT.write_text(json.dumps(new, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(len(new["items"]), "items,", "missing:", new["missing"] or "nothing")
 

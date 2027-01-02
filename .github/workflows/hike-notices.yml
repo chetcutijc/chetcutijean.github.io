@@ -1,10 +1,13 @@
-# Looks twice a day for new falling-rock notices and closures near the walks in hikes/,
-# and saves what it finds in hikes/notices.json. hikes/tools/notices.py says how.
+# Looks four times a day for news of closures near the walks in hikes/, adds the official areas kept in
+# hikes/official.json, and saves it all in hikes/notices.json. hikes/tools/notices.py says how.
 name: Hike notices
 
 on:
   schedule:
-    - cron: '23 3,15 * * *'   # 03:23 and 15:23 UTC; GitHub often starts these an hour or more late
+    - cron: '23 3,9,15,21 * * *'   # UTC; GitHub often starts these an hour or more late
+  push:
+    branches: [main]
+    paths: ['hikes/official.json', 'hikes/tools/notices.py']
   workflow_dispatch:
 
 permissions:
@@ -18,11 +21,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-      - run: pip install pypdf==6.21.4
-      - run: python hikes/tools/notices.py
+      - run: python3 hikes/tools/notices_test.py
+      - run: python3 hikes/tools/notices.py
       - name: Save what changed
         run: |
           if git diff --quiet -- hikes/notices.json; then echo "Nothing to save."; exit 0; fi
