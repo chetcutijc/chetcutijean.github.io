@@ -18,6 +18,7 @@ It isn't in the App Store, and nobody has run it on a real iPhone yet.
 | `App/Trail.swift` | runs `../hikes/route.js`, which decides whether you've left the route |
 | `App/Alerts.swift` | sounds, buzzes, notifications and their words |
 | `App/Kept.swift` | saves the plan, the walks and the walk in progress |
+| `App/Diary.swift` | notes what happened, never where, for finding faults |
 | `web.sh` | packs the web app into the iPhone app on every build |
 
 There is one copy of the routes, the map, the screens and the route logic, in `../hikes`. Change them there, and the next build of the iPhone app has them. Unlike the web app, an installed iPhone app only changes when it's updated.
@@ -30,9 +31,9 @@ Nothing about you. The app fetches the forecast from open-meteo.com and the noti
 
 ## Testing
 
-[`hikes-app.yml`](../.github/workflows/hikes-app.yml) builds it on GitHub's Mac whenever it changes, and tries it on a simulated iPhone: all 49 routes, a walk with the phone locked, leaving the route, closing the app half way, going home without stopping, and sharing a route. Each run keeps its screenshots for a week. It takes about 25 minutes, and GitHub may not have a Mac free at busy times.
+[`hikes-app.yml`](../.github/workflows/hikes-app.yml) builds the app on GitHub's Mac and tries it on a simulated iPhone: all 49 routes, a walk with the phone locked, leaving the route, closing the app half way, going home without stopping, and sharing a route. Start it from the Actions tab: Hikes app, Run workflow. It takes about 25 minutes, GitHub may not have a Mac free at busy times, and the screenshots stay for a week.
 
-It uses iOS 27. Run it by hand from the Actions tab with `macos-26` for iOS 26. That's the only way to test the alert for missing positions, because a simulated iPhone with iOS 27 refuses notifications set for later.
+Pick `macos-26` for iOS 26, which tests everything. With `xcode-27` for iOS 27 it skips the alert for missing positions, because a simulated iPhone with iOS 27 refuses notifications set for later.
 
 A simulated iPhone can't show how much battery a walk takes, how good the GPS is under a cliff, whether a buzz is felt through a pocket, or how Garmin Connect takes the file.
 

@@ -11,6 +11,7 @@ import UIKit
     Trail.swift    runs hikes/route.js, which decides whether you've left the route
     Alerts.swift   sounds, buzzes and notifications
     Kept.swift     saves the plan, the walks and the walk in progress
+    Diary.swift    notes what happened, for finding faults
 */
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
