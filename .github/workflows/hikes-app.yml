@@ -22,7 +22,11 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ${{ inputs.mac || 'xcode-27' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [xcode-27, macos-26]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     defaults:
       run:
@@ -68,7 +72,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.mac }}
           path: hikes-app/shots
           retention-days: 7
           if-no-files-found: ignore

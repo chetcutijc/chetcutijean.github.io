@@ -30,7 +30,9 @@ Nothing about you. The app fetches the forecast from open-meteo.com and the noti
 
 ## Testing
 
-[`hikes-app.yml`](../.github/workflows/hikes-app.yml) builds it on GitHub's Mac whenever it changes, and tries it on a simulated iPhone: all 49 routes, a walk with the phone locked, leaving the route, closing the app half way, and sharing a route. Each run keeps its screenshots for a week.
+[`hikes-app.yml`](../.github/workflows/hikes-app.yml) builds it on GitHub's Mac whenever it changes, and tries it on a simulated iPhone: all 49 routes, a walk with the phone locked, leaving the route, closing the app half way, going home without stopping, and sharing a route. Each run keeps its screenshots for a week. It takes about 25 minutes, and GitHub may not have a Mac free at busy times.
+
+It uses iOS 27. Run it by hand from the Actions tab with `macos-26` for iOS 26. That's the only way to test the alert for missing positions, because a simulated iPhone with iOS 27 refuses notifications set for later.
 
 A simulated iPhone can't show how much battery a walk takes, how good the GPS is under a cliff, whether a buzz is felt through a pocket, or how Garmin Connect takes the file.
 
