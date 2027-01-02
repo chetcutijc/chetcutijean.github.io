@@ -11,18 +11,16 @@ final class WalkTests: XCTestCase {
     @MainActor func testAWalkWithThePhoneLocked() throws {
         continueAfterFailure = false
         let route = try Route("selmun")
+        app.resetAuthorizationStatus(for: .location)
         at(route.spot(640))
         app.launch()
         openSelmun()
         photo("2 the hike")
-        press(app.webViews.buttons["Follow the route"].firstMatch)
-        check(home.buttons["Allow While Using App"].firstMatch.waitForExistence(timeout: 20), "no question about location", in: home)
+        press(app.webViews.buttons["Follow the route"].firstMatch, until: home.buttons["Allow While Using App"].firstMatch, or: "no question about location")
         photo("3 location")
         home.buttons["Allow While Using App"].firstMatch.tap()
-        let asked = Date.now
-        check(home.buttons["Allow"].firstMatch.waitForExistence(timeout: 90), "no question about notifications", in: home)
-        print("TOOK", Date.now.timeIntervalSince(asked), "s to ask about notifications")
-        home.buttons["Allow"].firstMatch.tap()
+        // asked only the first time, so not when the test is tried again
+        if home.buttons["Allow"].firstMatch.waitForExistence(timeout: 30) { home.buttons["Allow"].firstMatch.tap() }
 
         // on screen
         for m in stride(from: 640.0, through: 830, by: 11) { at(route.spot(m)) }
@@ -80,9 +78,7 @@ final class WalkTests: XCTestCase {
         continueAfterFailure = false
         app.launch()
         openSelmun()
-        press(app.webViews.links["Add to Garmin"].firstMatch)
-        let save = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch
-        check(save.waitForExistence(timeout: 20), "no share sheet", in: app)
+        press(app.webViews.links["Add to Garmin"].firstMatch, until: app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch, or: "no share sheet")
         photo("11 share")
     }
 
@@ -92,8 +88,7 @@ final class WalkTests: XCTestCase {
         app.resetAuthorizationStatus(for: .location)
         app.launch()
         openSelmun()
-        press(app.webViews.buttons["Follow the route"].firstMatch)
-        check(home.buttons["Don’t Allow"].firstMatch.waitForExistence(timeout: 20), "no question about location", in: home)
+        press(app.webViews.buttons["Follow the route"].firstMatch, until: home.buttons["Don’t Allow"].firstMatch, or: "no question about location")
         home.buttons["Don’t Allow"].firstMatch.tap()
         heading("Location is off")
         XCTAssertTrue(app.webViews.buttons["Settings"].firstMatch.exists)
@@ -118,15 +113,17 @@ final class WalkTests: XCTestCase {
         sleep(1)
     }
 
-    /// Scrolls until the button is clear of the map, which stays in the top half, and taps it.
-    @MainActor private func press(_ button: XCUIElement) {
+    /// Scrolls until the button is clear of the map, which stays in the top half, and taps it. A tap on a page that is
+    /// still moving only stops it, so it may take two.
+    @MainActor private func press(_ button: XCUIElement, until sign: XCUIElement, or problem: String) {
         let height = app.frame.height, clear = height * 0.52 ... height * 0.92
         func margin(_ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: y)) }
         for _ in 1...12 where !(clear.contains(button.frame.minY) && clear.contains(button.frame.maxY)) {
             let down = button.frame.minY > height * 0.52
             margin(down ? 0.88 : 0.62).press(forDuration: 0.05, thenDragTo: margin(down ? 0.62 : 0.75), withVelocity: .default, thenHoldForDuration: 0.2)
         }
-        button.tap()
+        for _ in 1...4 where !sign.exists && button.exists { button.tap(); _ = sign.waitForExistence(timeout: 12) }
+        check(sign.waitForExistence(timeout: 20), problem, in: app)
     }
 
     @MainActor private func carryOn(photo name: String? = nil) {
@@ -140,7 +137,7 @@ final class WalkTests: XCTestCase {
         app.webViews.buttons["Stop"].firstMatch.tap()
         let sure = app.webViews.buttons["Keep going"].firstMatch
         if sure.waitForExistence(timeout: 3) { app.webViews.buttons["Stop"].firstMatch.tap() }
-        XCTAssertTrue(app.webViews.buttons["Follow the route"].firstMatch.waitForExistence(timeout: 10), "the live map didn’t close")
+        check(app.webViews.buttons["Help"].firstMatch.waitForNonExistence(timeout: 10), "the live map didn’t close", in: app)
     }
 
     @MainActor private func at(_ place: CLLocationCoordinate2D) {
