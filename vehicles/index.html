@@ -212,10 +212,16 @@ function currentOdo(vid) {
   return vals.reduce((a, b) => (b.v > a.v ? b : a));
 }
 
+// Mileage on day `d`, read off the line between the readings either side of it; null outside the readings
+function mileageOn(pts, d) {
+  const a = pts.filter(p => p.d <= d).pop(), b = pts.find(p => p.d > d);
+  if (!a || (!b && a.d !== d)) return null;
+  return a.d === d ? a.v : a.v + (b.v - a.v) * daysBetween(a.d, d) / daysBetween(a.d, b.d);
+}
+
 // Latest mileage, and distance per day over the 12 months of readings up to it. That year ends at the newest
 // reading, not today, so a vehicle that hasn't been logged for a while keeps its most recent use instead of
-// falling back to its lifetime average. The mileage at the start of the year is read off the line between the
-// readings either side of it. `rate` stays null until the readings cover two weeks.
+// falling back to its lifetime average. `rate` stays null until the readings cover two weeks.
 function usage(vid) {
   const all = [
     ...state.readings.filter(x => x.vehicle_id === vid).map(x => ({ v: +x.reading, d: x.date })),
@@ -223,25 +229,22 @@ function usage(vid) {
   ].sort((a, b) => a.d.localeCompare(b.d) || a.v - b.v);
   if (!all.length) return null;
   const cur = all.reduce((a, b) => (b.v >= a.v ? b : a)), yearAgo = addDays(cur.d, -365);
-  const pts = all.filter(p => p.d <= cur.d), before = pts.filter(p => p.d <= yearAgo).pop();
-  let from = pts[0];
-  if (before) {
-    const after = pts.find(p => p.d > yearAgo);
-    from = { d: yearAgo, v: before.v + (after.v - before.v) * daysBetween(before.d, yearAgo) / daysBetween(before.d, after.d) };
-  }
+  const pts = all.filter(p => p.d <= cur.d), atStart = mileageOn(pts, yearAgo);
+  const from = atStart == null ? pts[0] : { d: yearAgo, v: atStart };
   const span = daysBetween(from.d, cur.d);
-  return { cur, from: from.d, rate: span >= 14 ? Math.max(0, cur.v - from.v) / span : null, stale: daysUntil(cur.d) < -STALE_DAYS };
+  return { pts, cur, from: from.d, rate: span >= 14 ? Math.max(0, cur.v - from.v) / span : null, stale: daysUntil(cur.d) < -STALE_DAYS };
 }
 
 // A mileage limit: how far off it is, and the calendar date it should be reached at the current rate of use
-function mileageDue(use, mark, unit) {
-  const left = mark - use.cur.v;
+function mileageDue(use, mark, unit, about = false) {
+  const left = mark - use.cur.v, size = Math.abs(left);
+  const dist = (about ? 'about ' + fmtNum(Math.round(size / 10) * 10) : fmtNum(size)) + ' ' + unit;
   const date = use.rate ? addDays(use.cur.d, Math.max(-36500, Math.min(36500, left / use.rate))) : null;
-  if (left <= 0) return { level: 'bad', date, dist: left > -.5 ? 'due now' : `${fmtNum(-left)} ${unit} overdue`, when: date && left <= -.5 ? `since about ${fmtEst(date)}` : '' };
+  if (left <= 0) return { level: 'bad', date, dist: left > -.5 ? 'due now' : `${dist} overdue`, when: date && left <= -.5 ? `since about ${fmtEst(date)}` : '' };
   const days = date ? daysUntil(date) : null, passed = days != null && days < 0;
   return {
     level: passed ? 'bad' : left <= SOON_DIST[unit] || (days != null && days <= SOON_DAYS) ? 'warn' : 'good', date,
-    dist: `in ${fmtNum(left)} ${unit}`,
+    dist: `in ${dist}`,
     when: date ? `est. ${fmtEst(date)}${passed ? ', probably passed' : ''}` : use.rate === 0 ? 'no recent use' : ''
   };
 }
@@ -308,18 +311,28 @@ function estimateService(v) {
   const last = state.services.find(s => s.vehicle_id === v.id && /service|oil/i.test(s.title));
   const conv = sch.unit === v.unit ? 1 : (sch.unit === 'km' ? 0.621371 : 1.609344);
   const every = sch.every * conv, firstMark = sch.first * conv;
+  // A service logged without mileage still counts: its mileage is read off the readings either side, or run on
+  // from the newest one, to the nearest 10. Logging a reading with the service's date replaces the estimate.
+  let lastOdo = last && last.odometer != null ? +last.odometer : null, about = false;
+  if (last && lastOdo == null) {
+    const est = mileageOn(use.pts, last.date) ?? (last.date > cur.d ? cur.v + (use.rate || 0) * daysBetween(cur.d, last.date) : null);
+    about = est != null && !use.pts.some(p => p.d === last.date);
+    lastOdo = about ? Math.round(est / 10) * 10 : est;
+  }
   let nextMark;
-  if (last && last.odometer != null) nextMark = +last.odometer + every;
+  if (lastOdo != null) nextMark = lastOdo + every;
   else { const n = Math.max(0, Math.floor((cur.v - firstMark) / every) + 1); nextMark = cur.v < firstMark ? firstMark : firstMark + n * every; }
   const index = firstMark ? Math.round((nextMark - firstMark) / every) : Math.round(nextMark / every);
   const monthsSince = last ? -daysUntil(last.date) / 30.4 : 0;
-  const isMajor = sch.major.length > 0 && ((index % 2 === 0 && index > 0) || monthsSince >= 2 * sch.months);
-  const mileage = mileageDue(use, nextMark, v.unit);
+  // The one straight after a major service is a basic one, until a major is due again by time
+  const afterMajor = last && /major/i.test(last.title);
+  const isMajor = sch.major.length > 0 && ((index % 2 === 0 && index > 0 && !afterMajor) || monthsSince >= 2 * sch.months);
+  const mileage = mileageDue(use, nextMark, v.unit, about);
   const byTime = last ? addMonths(last.date, sch.months) : null;
   const date = mileage.date && byTime ? (mileage.date < byTime ? mileage.date : byTime) : mileage.date || byTime;   // whichever comes first
   const items = [...sch.base, ...(isMajor ? sch.major : [])];
   (sch.time || []).forEach(t => items.push(t.text + ` (every ${t.months / 12} years)`));
-  return { sch, use, last, nextMark, mileage, byTime, date, isMajor, items };
+  return { sch, use, last, lastOdo, about, nextMark, mileage, byTime, date, isMajor, items };
 }
 
 // The limits a service can fall due on, each with its own date. Whichever comes first is the one to book for.
@@ -342,9 +355,9 @@ function estimateHtml(v, est) {
   const how = use.rate == null ? 'Log a second reading at least 2 weeks after the first to get a date by mileage.'
     : use.rate === 0 ? `No distance was added from ${fmtMonth(use.from)} to ${fmtMonth(use.cur.d)}, so there is no date by mileage.`
     : `The date by mileage assumes ${perMonth < 1 ? 'under 1' : '~' + fmtNum(perMonth)} ${u} a month, your average from ${fmtMonth(use.from)} to ${fmtMonth(use.cur.d)}.`;
-  return `<div class="item"><div><b>Next ${est.isMajor ? 'major ' : ''}service</b> at ${fmtNum(est.nextMark)} ${u}${last ? ` or ${sch.months} months after ${fmtDate(last.date)}, whichever comes first` : ''}</div>
+  return `<div class="item"><div><b>Next ${est.isMajor ? 'major ' : ''}service</b> at ${est.about ? 'about ' : ''}${fmtNum(est.nextMark)} ${u}${last ? ` or ${sch.months} months after ${fmtDate(last.date)}, whichever comes first` : ''}</div>
     <div style="margin:.5rem 0">${dueHtml(est)}</div>
-    <p class="small muted" style="margin-bottom:.6rem">${how}</p>
+    <p class="small muted" style="margin-bottom:.6rem">${how}${est.about ? ` The service on ${fmtDate(last.date)} has no mileage logged, so this counts from an estimated ${fmtNum(est.lastOdo)} ${u}. To correct it, log the real reading with that date.` : ''}</p>
     <ul class="small" style="margin:.4rem 0 0 1.1rem">${est.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
     <div class="small muted" style="margin-top:.4rem">${esc(sch.source)}</div>
     ${est.date ? `<button class="link small" data-ics="${v.id}">Add to calendar (+ 1-month reminder)</button>` : ''}</div>`;
@@ -355,7 +368,7 @@ function icsFor(v, est) {
   const remind = addMonths(est.date, -1), desc = est.items.join('\\n').replace(/,/g, '\\,');
   const ev = (uid, day, title) => ['BEGIN:VEVENT', `UID:${uid}@jc-vehicles`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(day)}`, `DTEND;VALUE=DATE:${d(addDays(day, 1))}`, `SUMMARY:${title}`, `DESCRIPTION:${desc}`, 'END:VEVENT'];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JC Projects//Vehicles//EN',
-    ...ev(`${v.id}-${est.nextMark}-due`, est.date, `${v.name}: service due (${fmtNum(est.nextMark)} ${v.unit})`),
+    ...ev(`${v.id}-${est.nextMark}-due`, est.date, `${v.name}: service due (${est.about ? 'about ' : ''}${fmtNum(est.nextMark)} ${v.unit})`),
     ...ev(`${v.id}-${est.nextMark}-remind`, remind, `${v.name}: book service (due ${fmtDate(est.date)})`),
     'END:VCALENDAR'].join('\r\n');
 }
