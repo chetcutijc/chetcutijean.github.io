@@ -1,4 +1,4 @@
-# Temporary: try the closure check against the real feeds, without saving anything
+# Temporary: look at one feed, and open the live page with the real forecast
 name: Hike probe
 on:
   push:
@@ -8,18 +8,22 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
       - run: |
-          python3 hikes/tools/notices.py; cat hikes/notices.json
-          python3 - <<'P'
-          import sys; sys.path.insert(0, 'hikes/tools')
-          import notices as n, re, xml.etree.ElementTree as ET
-          for name, url in {**n.FEEDS, 'Newsbook, all about cliffs': 'https://newsbook.com.mt/en/?s=cliff&feed=rss2', 'Newsbook, all about rocks': 'https://newsbook.com.mt/en/?s=unstable+rocks&feed=rss2', 'Gozo News, cliffs': 'https://gozo.news/?s=cliff&feed=rss2', 'Lovin, cliffs': 'https://lovinmalta.com/?s=cliff&feed=rss2'}.items():
-              try:
-                  d = n.fetch(url); items = list(ET.fromstring(d).iter('item')); print('##', name, len(items), 'items', (items[-1].findtext('pubDate') or '')[:26] if items else '', 'to', (items[0].findtext('pubDate') or '')[:26] if items else '')
-                  for i in items[:3]: print('     ', re.sub(r'\s+', ' ', i.findtext('title') or '').strip()[:90], '|', (i.findtext('link') or '')[:70])
-                  for h in n.headlines(d, name): print('   HIT', h['day'], h['title'][:100], h['hikes'])
-              except Exception as e: print('##', name, 'failed', e)
-          P
+          for u in https://tvmnews.mt/en/feed/ https://tvmnews.mt/en/category/news/feed/ https://tvmnews.mt/feed/ https://tvmnews.mt/en/news/feed/; do echo "== $u"; curl -sSL -m 30 -A 'MaltaHikes/1.0 (+https://github.com/chetcutijc/chetcutijean.github.io)' -o f.xml -w '%{http_code} %{content_type} %{size_download} %{url_effective}\n' "$u" || true; head -c 700 f.xml | tr '\n' ' '; echo; grep -c '<item' f.xml || true; done
+      - run: |
+          mkdir -p /tmp/b && cd /tmp/b && npm init -y >/dev/null && npm i playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          cat > look.js <<'J'
+          const { chromium, devices } = require('playwright');
+          (async () => {
+            const b = await chromium.launch(); const c = await b.newContext({ ...devices['iPhone 15'], locale: 'en-GB', timezoneId: 'Europe/Malta' }); const p = await c.newPage();
+            p.on('console', m => console.log('CONSOLE', m.type(), m.text().slice(0, 300))); p.on('pageerror', e => console.log('PAGEERROR', e.message)); p.on('response', r => { if (!r.ok() || /open-meteo/.test(r.url())) console.log('HTTP', r.status(), r.url().slice(0, 140)); });
+            await p.goto('https://chetcutijc.github.io/chetcutijean.github.io/hikes/', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
+            console.log((await p.locator('header, main > :first-child').first().innerText()).slice(0, 700)); console.log('----'); console.log((await p.locator('main').innerText()).slice(0, 2600));
+            await p.evaluate(() => { location.hash = '#selmun'; }); await p.waitForTimeout(1500); console.log('---- selmun'); console.log((await p.locator('body').innerText()).slice(0, 3200));
+            await b.close();
+          })();
+          J
+          node look.js
