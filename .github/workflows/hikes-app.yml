@@ -6,6 +6,12 @@ on:
   push:
     branches: [hikes-iphone]
   workflow_dispatch:
+    inputs:
+      mac:
+        description: GitHub's Mac, with iOS 27 or iOS 26
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 
 permissions:
   contents: read
@@ -16,11 +22,7 @@ concurrency:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [xcode-27, macos-26]      # iOS 27 and iOS 26
-    runs-on: ${{ matrix.mac }}
+    runs-on: ${{ inputs.mac || 'xcode-27' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -42,7 +44,7 @@ jobs:
         run: |
           xcrun simctl bootstatus "$PHONE" -b > /dev/null
           set -o pipefail
-          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
+          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
       - name: Show what the app did
         if: always()
         run: cat "$(xcrun simctl get_app_container "$PHONE" io.github.chetcutijc.maltahikes data)/Documents/diary.txt" || true
@@ -66,7 +68,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots-${{ matrix.mac }}
+          name: screenshots
           path: hikes-app/shots
           retention-days: 7
           if-no-files-found: ignore

@@ -13,10 +13,15 @@ final class WalkTests: XCTestCase {
         let route = try Route("selmun")
         app.resetAuthorizationStatus(for: .location)
         at(route.spot(640))
-        app.launch()
-        openSelmun()
-        photo("2 the hike")
-        press(app.webViews.buttons["Follow the route"].firstMatch, until: home.buttons["Allow While Using App"].firstMatch, or: "no question about location")
+        let planned = app
+        planned.launchEnvironment["PLAN"] = plan("selmun")
+        planned.launch()
+        let follow = app.webViews.buttons["Follow the route"].firstMatch, question = home.buttons["Allow While Using App"].firstMatch
+        check(follow.waitForExistence(timeout: 90), "the plan isn’t on the first screen", in: app)
+        sleep(4)
+        photo("1 the start")
+        for _ in 1...4 where !question.exists && follow.exists { follow.tap(); _ = question.waitForExistence(timeout: 12) }
+        check(question.exists, "no question about location", in: app)
         photo("3 location")
         home.buttons["Allow While Using App"].firstMatch.tap()
         // asked only the first time, so not when the test is tried again
@@ -78,6 +83,7 @@ final class WalkTests: XCTestCase {
         continueAfterFailure = false
         app.launch()
         openSelmun()
+        photo("2 the hike")
         press(app.webViews.links["Add to Garmin"].firstMatch, until: app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch, or: "no share sheet")
         photo("11 share")
     }
@@ -98,11 +104,16 @@ final class WalkTests: XCTestCase {
 
     // MARK: steps
 
+    /// A plan for today, as the web app saves it.
+    private func plan(_ hike: String) -> String {
+        let today = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: TimeZone(identifier: "Europe/Malta")!).year().month().day())
+        return #"{"hike":"\#(hike)","day":"\#(today)","start":630,"meal":null,"heat":null}"#
+    }
+
     @MainActor private func openSelmun() {
         let area = app.webViews.buttons["Show hikes in Selmun and Xemxija"].firstMatch
         check(area.waitForExistence(timeout: 90), "the page didn’t load", in: app)
         sleep(4)
-        if name.contains("PhoneLocked") { photo("1 the start") }
         let hike = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Selmun and Mistra'")).firstMatch
         let follow = app.webViews.buttons["Follow the route"].firstMatch
         // the first tap can come before a slow simulator has drawn the page

@@ -29,6 +29,9 @@ final class Page: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScript
         #if DEBUG
         web.isInspectable = true
         #endif
+        #if DEBUG
+        if let plan = ProcessInfo.processInfo.environment["PLAN"] { kept["plan"] = plan }      // for the tests
+        #endif
         view.addSubview(web)
         self.web = web
         load()
