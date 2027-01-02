@@ -6,6 +6,10 @@ final class WalkTests: XCTestCase {
     @MainActor private var app: XCUIApplication { XCUIApplication() }
     @MainActor private var home: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
 
+    /// Metres between positions, which come about once a second. At twice this, a busy Mac that drops a few leaves
+    /// gaps that route.js takes for GPS leaps, so it waits and the alert comes late or not at all.
+    private let pace = 6.0
+
     // MARK: the tests, in the order they run
 
     @MainActor func testAWalkWithThePhoneLocked() throws {
@@ -28,15 +32,15 @@ final class WalkTests: XCTestCase {
         if home.buttons["Allow"].firstMatch.waitForExistence(timeout: 30) { home.buttons["Allow"].firstMatch.tap() }
 
         // on screen
-        for m in stride(from: 640.0, through: 830, by: 11) { at(route.spot(m)) }
+        for m in stride(from: 640.0, through: 830, by: pace) { at(route.spot(m)) }
         heading("to Blata l-Bajda")
         photo("4 on the route")
 
         // locked, past the falling-rock area and then off the route
         lock()
-        for m in stride(from: 841.0, through: 1061, by: 11) { at(route.spot(m)) }
+        for m in stride(from: 841.0, through: 1061, by: pace) { at(route.spot(m)) }
         notification("Rdum il-Bies")
-        for d in stride(from: 11.0, through: 220, by: 11) { at(route.spot(1061, aside: d)) }
+        for d in stride(from: pace, through: 220, by: pace) { at(route.spot(1061, aside: d)) }
         notification("You’ve left the route")
         photo("5 locked, off the route")
 
@@ -44,8 +48,8 @@ final class WalkTests: XCTestCase {
         unlock()
         heading("You’ve left the route")
         photo("6 off the route")
-        for d in stride(from: 209.0, through: 0, by: -11) { at(route.spot(1061, aside: d)) }
-        for m in stride(from: 1072.0, through: 1105, by: 11) { at(route.spot(m)) }
+        for d in stride(from: 209.0, through: 0, by: -pace) { at(route.spot(1061, aside: d)) }
+        for m in stride(from: 1072.0, through: 1105, by: pace) { at(route.spot(m)) }
         heading("to Blata l-Bajda")
         photo("7 back on the route")
 
@@ -59,14 +63,14 @@ final class WalkTests: XCTestCase {
             impatient.terminate()
             impatient.launch()
             carryOn()
-            for m in stride(from: 1105.0, through: 1138, by: 11) { at(route.spot(m)) }
+            for m in stride(from: 1105.0, through: 1138, by: pace) { at(route.spot(m)) }
             app.terminate()
             notification("Not sure where you are", within: 60)
             photo("8 closed")
         }
         app.launch()
         carryOn(photo: "9 opened again")
-        for m in stride(from: 1138.0, through: 1160, by: 11) { at(route.spot(m)) }
+        for m in stride(from: 1138.0, through: 1160, by: pace) { at(route.spot(m)) }
         heading("to Blata l-Bajda")
 
         // driven away without stopping
