@@ -11,7 +11,7 @@ final class Alerts {
     var sound = true
     private(set) var allowed: Bool?      // nil until you've been asked
     private var asking: Task<Bool, Never>?
-    private var player: AVAudioPlayer?
+    private var tones = 0
 
     /// Asks to send notifications, the first time only. The question waits for the one about location to close.
     func prepare() async {
@@ -28,14 +28,16 @@ final class Alerts {
         UINotificationFeedbackGenerator().notificationOccurred(tone == .back ? .success : .warning)
         if tone == .off { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
         guard sound, tone != .quiet, let file = Bundle.main.url(forResource: tone.rawValue, withExtension: "wav") else { return }
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, options: .duckOthers)      // heard with the silent switch on, and over music
-        try? session.setActive(true)
-        player = try? AVAudioPlayer(contentsOf: file)
-        player?.play()
-        Task { [player] in
-            try? await Task.sleep(for: .seconds((player?.duration ?? 0) + 0.3))
-            if player === self.player { self.player = nil; try? session.setActive(false, options: .notifyOthersOnDeactivation) }
+        tones += 1
+        let mine = tones
+        Task.detached {      // switching the sound on and off can take a moment, so not on the main thread
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, options: .duckOthers)      // heard with the silent switch on, and over music
+            try? session.setActive(true)
+            guard let player = try? AVAudioPlayer(contentsOf: file) else { return }
+            player.play()
+            try? await Task.sleep(for: .seconds(player.duration + 0.3))
+            if await self.tones == mine { try? session.setActive(false, options: .notifyOthersOnDeactivation) }      // unless another tone has started
         }
     }
 

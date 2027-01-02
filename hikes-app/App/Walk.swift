@@ -133,13 +133,20 @@ final class Walk: NSObject, CLLocationManagerDelegate {
                 news.append((.now, event))
                 Diary.add("\(event.kind)\(UIApplication.shared.applicationState == .active ? "" : ", not on screen")")
                 alert(event, trail.view)
-                if event.kind == "done" { gps.stopUpdatingLocation() }
+                if event.kind == "done" { gps.stopUpdatingLocation(); alerts.expectNothing() }
             }
-            if trail.view?.phase == "done" { alerts.expectNothing() } else if fix.horizontalAccuracy <= 65, sure.timeIntervalSinceNow < -min(30, patience / 4) { if alerts.allowed == true { sure = .now; alerts.expectMore(within: patience) } }
+            if fix.horizontalAccuracy <= 65 { putOffTheAlarm() }      // route.js doesn't judge worse ones either
         }
         if happened || saved.timeIntervalSinceNow < -10 { save() }
         rest()
         push()
+    }
+
+    /// You're told if no good position comes for a while, because then it can't warn you either.
+    private func putOffTheAlarm() {
+        guard alerts.allowed == true, sure.timeIntervalSinceNow < -min(30, patience / 4), trail?.view?.phase != "done" else { return }
+        sure = .now
+        alerts.expectMore(within: patience)
     }
 
     /// Saves the battery if you went home without stopping: you are well away from the route, or it has been on all day.

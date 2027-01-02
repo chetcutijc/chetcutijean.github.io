@@ -16,8 +16,12 @@ concurrency:
 
 jobs:
   test:
-    runs-on: xcode-27
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [xcode-27, macos-26]      # iOS 27 and iOS 26
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: hikes-app
@@ -38,7 +42,7 @@ jobs:
         run: |
           xcrun simctl bootstatus "$PHONE" -b > /dev/null
           set -o pipefail
-          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO -only-testing:UITests/WalkTests/testAWalkWithThePhoneLocked 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
+          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
       - name: Show what the app did
         if: always()
         run: cat "$(xcrun simctl get_app_container "$PHONE" io.github.chetcutijc.maltahikes data)/Documents/diary.txt" || true
@@ -62,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.mac }}
           path: hikes-app/shots
           retention-days: 7
           if-no-files-found: ignore
