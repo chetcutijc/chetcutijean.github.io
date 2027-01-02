@@ -164,7 +164,12 @@ final class WalkTests: XCTestCase {
 
     @MainActor private func notification(_ words: String, within seconds: TimeInterval = 20, line: UInt = #line) {
         let text = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        check(text.waitForExistence(timeout: seconds), "no notification says “\(words)”", in: home, line: line)
+        if !text.waitForExistence(timeout: seconds) {
+            // a simulated iPhone with iOS 27 doesn't always redraw its sleeping screen, so wake it and look again
+            XCUIDevice.shared.press(.home)
+            print("WOKE the phone to look for", words)
+        }
+        check(text.waitForExistence(timeout: 10), "no notification says “\(words)”", in: home, line: line)
     }
 
     @MainActor private func check(_ fine: Bool, _ problem: String, in place: XCUIApplication, line: UInt = #line) {

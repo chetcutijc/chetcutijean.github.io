@@ -60,11 +60,10 @@ final class Alerts {
         note.body = body
         note.sound = UNNotificationSound(named: UNNotificationSoundName((sound ? tone : .quiet).rawValue + ".wav"))
         note.interruptionLevel = tone == .off || tone == .risk ? .timeSensitive : .active
-        let trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: trigger == nil ? Self.latest : Self.lost, content: note, trigger: trigger)) { error in
-            if let error { Diary.add("couldn’t notify: \(error.localizedDescription)") }
+        let later = seconds != nil, trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: later ? Self.lost : Self.latest, content: note, trigger: trigger)) { error in
+            if let error { Diary.add("couldn’t notify, \(title): \(error.localizedDescription)") } else if !later { Diary.add("notified: \(title)") }
         }
-        if trigger == nil { Diary.add("notified: \(title)") }
     }
 
     func clear() { UNUserNotificationCenter.current().removeAllDeliveredNotifications() }

@@ -30,7 +30,7 @@ final class Page: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScript
         web.isInspectable = true
         #endif
         #if DEBUG
-        if let plan = ProcessInfo.processInfo.environment["PLAN"] { kept["plan"] = plan }      // for the tests
+        if let plan = ProcessInfo.processInfo.environment["PLAN"] { kept["plan"] = plan; kept[Walk.key] = nil }      // for the tests
         #endif
         view.addSubview(web)
         self.web = web
