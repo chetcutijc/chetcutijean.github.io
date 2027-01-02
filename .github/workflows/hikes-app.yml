@@ -18,10 +18,6 @@ jobs:
   test:
     runs-on: xcode-27
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        try: [1, 2, 3]
     defaults:
       run:
         working-directory: hikes-app
@@ -43,6 +39,9 @@ jobs:
           xcrun simctl bootstatus "$PHONE" -b > /dev/null
           set -o pipefail
           xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO -only-testing:UITests/WalkTests/testAWalkWithThePhoneLocked 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
+      - name: Show the app's log
+        if: failure()
+        run: xcrun simctl spawn "$PHONE" log show --last 20m --style compact --predicate 'subsystem == "io.github.chetcutijc.maltahikes" OR (process == "MaltaHikes" AND messageType >= 16)' | tail -80
       - name: Keep the screenshots
         if: always()
         run: if [ -d results.xcresult ]; then xcrun xcresulttool export attachments --path results.xcresult --output-path shots; ls shots | wc -l; fi
@@ -63,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots-${{ matrix.try }}
+          name: screenshots
           path: hikes-app/shots
           retention-days: 7
           if-no-files-found: ignore

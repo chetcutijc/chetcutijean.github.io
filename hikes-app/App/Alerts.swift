@@ -1,7 +1,11 @@
 import AudioToolbox
 import AVFoundation
+import os
 import UIKit
 import UserNotifications
+
+/// What happened, for Console on a Mac. Never where you are.
+nonisolated let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "walk")
 
 /// Gets your attention: a tone and a buzz with the app on screen, a notification with the phone locked.
 final class Alerts {
@@ -39,10 +43,7 @@ final class Alerts {
         }
     }
 
-    func send(_ tone: Tone, _ title: String, _ body: String) {
-        clear()      // what it said before is out of date
-        add(tone, title, body)
-    }
+    func send(_ tone: Tone, _ title: String, _ body: String) { add(tone, title, body) }
 
     /// Set again at every good position, so it only goes off when they stop coming: there's no GPS, or iOS closed the app.
     func expectMore(within seconds: TimeInterval) {
@@ -51,7 +52,8 @@ final class Alerts {
 
     func expectNothing() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.lost]) }
 
-    private static let lost = "lost"
+    // Each replaces the one before with the same name, because what that said is out of date.
+    private static let latest = "latest", lost = "lost"
 
     private func add(_ tone: Tone, _ title: String, _ body: String, after seconds: TimeInterval? = nil) {
         let note = UNMutableNotificationContent()
@@ -60,7 +62,9 @@ final class Alerts {
         note.sound = UNNotificationSound(named: UNNotificationSoundName((sound ? tone : .quiet).rawValue + ".wav"))
         note.interruptionLevel = tone == .off || tone == .risk ? .timeSensitive : .active
         let trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: trigger == nil ? UUID().uuidString : Self.lost, content: note, trigger: trigger))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: trigger == nil ? Self.latest : Self.lost, content: note, trigger: trigger)) { error in
+            if let error { log.error("no notification: \(error.localizedDescription)") } else if trigger == nil { log.notice("notification sent") }
+        }
     }
 
     func clear() { UNUserNotificationCenter.current().removeAllDeliveredNotifications() }
