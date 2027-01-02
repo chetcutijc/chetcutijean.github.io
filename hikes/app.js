@@ -260,9 +260,9 @@ $('less').onclick = () => setStart(S.start - 15); $('more').onclick = () => setS
 /* ---- the plan ---- */
 const meal = () => PLAN && MEAL.find((m) => m.id === PLAN.meal) || null, coming = () => PLAN && hikeOf(PLAN.hike) && PLAN.day >= today() ? PLAN : null, low = (n) => /^(Ħ|Maltese)/.test(n) ? n : n[0].toLowerCase() + n.slice(1);
 const strip = () => {
-  const live = LIVE, p = coming(), h = live ? hikeOf(live.hike) : p && hikeOf(p.hike), m = meal(); $('popen').hidden = !h; $('pfood').textContent = m ? 'Change lunch' : 'Pick a lunch';
-  $('pn').textContent = h ? h.n : 'No plan yet'; $('pgo').hidden = !live && !(p && p.day === today()); $('pgo').textContent = live ? 'Carry on with the walk' : 'Follow the route';
-  $('pw').textContent = live ? 'You’re part-way round. You started at ' + stamp(live.state.started) + '.' : h ? nice(p.day) + ', ' + hm(p.start) + ' to ' + hm(p.start + total(h)) + '. Lunch at ' + hm(when(h, lunchAt(h)[0], p.start)) + ', ' + lunchAt(h)[1] + (m ? ': ' + low(m.n) + '.' : '.') : 'Pick an area, open a hike and tap Make this the plan.' + (m ? ' Lunch is ' + low(m.n) + '.' : '');
+  const live = LIVE, over = live && live.state.phase === 'done', p = coming(), h = live ? hikeOf(live.hike) : p && hikeOf(p.hike), m = meal(); $('popen').hidden = !h; $('pfood').textContent = m ? 'Change lunch' : 'Pick a lunch';
+  $('pn').textContent = h ? h.n : 'No plan yet'; $('pgo').hidden = !live && !(p && p.day === today()); $('pgo').textContent = over ? 'Open the walk' : live ? 'Carry on with the walk' : 'Follow the route';
+  $('pw').textContent = over ? 'You finished at ' + stamp(live.state.fix.t) + ', but it isn’t saved yet.' : live ? 'You’re part-way round. You started at ' + stamp(live.state.started) + '.' : h ? nice(p.day) + ', ' + hm(p.start) + ' to ' + hm(p.start + total(h)) + '. Lunch at ' + hm(when(h, lunchAt(h)[0], p.start)) + ', ' + lunchAt(h)[1] + (m ? ': ' + low(m.n) + '.' : '.') : 'Pick an area, open a hike and tap Make this the plan.' + (m ? ' Lunch is ' + low(m.n) + '.' : '');
   $('pv').hidden = !h || !!live; if (h && !live) { const j = judge(h, p.day, p.start); $('pv').replaceChildren(make('b', '', j.v < 0 ? 'No verdict yet.' : WORD[j.v] + '.'), ' ' + (j.v === 0 ? '' : j.say + ' ') + weather(j.w)); }
 };
 const planOf = (v) => { if (!v) return null; const h = hikeOf(v.hike), m = MEAL.find((x) => x.id === v.meal); return { hike: h ? h.id : null, day: isDay(v.day) ? v.day : '', start: Number.isFinite(v.start) ? Math.max(240, Math.min(1200, v.start)) : 630, meal: m ? m.id : null, heat: m && m.heat.includes(v.heat) ? v.heat : m ? m.heat[0] : null }; };
@@ -353,5 +353,6 @@ const all = () => { days(); lists(); about(); show(); logs(); kitchen(); checked
   // a forecast older than an hour is fetched again on opening, and when you come back to the page
   const stale = () => !F || Date.now() - F.at > 36e5; if (stale()) refresh(false); let shown = t;
   document.addEventListener('visibilitychange', () => { if (document.hidden || Live.on) return; if (today() !== shown) { shown = today(); if (S.day < shown && !touched) S.day = shown; } all(); if (stale()) refresh(false); });
+  if (LIVE && window.Phone && window.Phone.going) Live.open(hikeOf(LIVE.hike), LIVE);   // iOS reloaded the page while the iPhone app went on following
   addEventListener('load', () => { const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500)); idle(() => Chart.load().catch(() => {})); });
 }
