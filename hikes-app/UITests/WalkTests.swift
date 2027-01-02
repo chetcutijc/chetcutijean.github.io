@@ -15,7 +15,7 @@ final class WalkTests: XCTestCase {
         app.launch()
         openSelmun()
         photo("2 the hike")
-        app.webViews.buttons["Follow the route"].firstMatch.tap()
+        press(app.webViews.buttons["Follow the route"].firstMatch)
         check(home.buttons["Allow While Using App"].firstMatch.waitForExistence(timeout: 20), "no question about location", in: home)
         photo("3 location")
         home.buttons["Allow While Using App"].firstMatch.tap()
@@ -80,7 +80,7 @@ final class WalkTests: XCTestCase {
         continueAfterFailure = false
         app.launch()
         openSelmun()
-        app.webViews.links["Add to Garmin"].firstMatch.tap()
+        press(app.webViews.links["Add to Garmin"].firstMatch)
         let save = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch
         check(save.waitForExistence(timeout: 20), "no share sheet", in: app)
         photo("11 share")
@@ -92,7 +92,7 @@ final class WalkTests: XCTestCase {
         app.resetAuthorizationStatus(for: .location)
         app.launch()
         openSelmun()
-        app.webViews.buttons["Follow the route"].firstMatch.tap()
+        press(app.webViews.buttons["Follow the route"].firstMatch)
         check(home.buttons["Don’t Allow"].firstMatch.waitForExistence(timeout: 20), "no question about location", in: home)
         home.buttons["Don’t Allow"].firstMatch.tap()
         heading("Location is off")
@@ -116,6 +116,17 @@ final class WalkTests: XCTestCase {
         for _ in 1...3 where !follow.exists && hike.exists { hike.tap(); _ = follow.waitForExistence(timeout: 8) }
         check(follow.exists, "the hike didn’t open", in: app)
         sleep(1)
+    }
+
+    /// Scrolls until the button is clear of the map, which stays in the top half, and taps it.
+    @MainActor private func press(_ button: XCUIElement) {
+        let height = app.frame.height, clear = height * 0.52 ... height * 0.92
+        func margin(_ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: y)) }
+        for _ in 1...12 where !(clear.contains(button.frame.minY) && clear.contains(button.frame.maxY)) {
+            let down = button.frame.minY > height * 0.52
+            margin(down ? 0.88 : 0.62).press(forDuration: 0.05, thenDragTo: margin(down ? 0.62 : 0.75), withVelocity: .default, thenHoldForDuration: 0.2)
+        }
+        button.tap()
     }
 
     @MainActor private func carryOn(photo name: String? = nil) {

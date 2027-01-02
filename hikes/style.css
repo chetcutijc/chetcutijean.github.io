@@ -71,7 +71,7 @@ header :focus-visible,#map :focus-visible{outline-color:#fff}
 .row[aria-pressed=true]{background:var(--hit);border-color:var(--hit);color:var(--on)}.row[aria-pressed=true] span{color:inherit}
 
 /* ---- one hike ---- */
-#hike{padding-block:20px 34px;scroll-margin-top:calc(var(--mh) + var(--top));display:grid;gap:16px}
+#hike :is(button,a,input){scroll-margin-top:calc(var(--mh) + var(--top) + 12px)}#hike{padding-block:20px 34px;scroll-margin-top:calc(var(--mh) + var(--top));display:grid;gap:16px}
 #hike h2{font-size:32px}#why{margin-top:6px;color:var(--soft);max-width:60ch}#say{font-size:18px;line-height:1.4}#say b{font-weight:900}
 #warn{background:#ffd45e;color:#0f2730;border-radius:10px;padding:11px 14px 9px;line-height:1.42;max-width:70ch}#warn b{font-weight:900}#note{display:grid;gap:8px}#note li{line-height:1.42;max-width:70ch;padding-left:14px;border-left:4px solid var(--hit)}#note b{font-weight:900}
 .when{display:grid;grid-template-columns:44px auto 44px minmax(0,1fr);gap:0 8px;align-items:center;line-height:1}
