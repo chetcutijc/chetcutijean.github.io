@@ -137,7 +137,8 @@ final class WalkTests: XCTestCase {
         app.webViews.buttons["Stop"].firstMatch.tap()
         let sure = app.webViews.buttons["Keep going"].firstMatch
         if sure.waitForExistence(timeout: 3) { app.webViews.buttons["Stop"].firstMatch.tap() }
-        check(app.webViews.buttons["Help"].firstMatch.waitForNonExistence(timeout: 10), "the live map didn’t close", in: app)
+        for _ in 1...10 where app.webViews.buttons["Help"].exists { sleep(1) }
+        check(!app.webViews.buttons["Help"].exists, "the live map didn’t close", in: app)
     }
 
     @MainActor private func at(_ place: CLLocationCoordinate2D) {
