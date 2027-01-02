@@ -57,7 +57,7 @@ const guns = (h, k) => {
 
 /* ---- what the day means for a hike ---- */
 let F = null, N = null, PLAN = null, WALKS = [], TICKS = new Set(), LIVE = null, touched = false, fetching = false;   // LIVE: a walk you stopped following half way
-const notes = (h) => N ? N.items.filter((n) => (h.id in n.hikes || n.everywhere) && n.day >= add(today(), n.official ? -120 : -45)) : [];
+const notes = (h) => N ? N.items.filter((n) => h.id in n.hikes && n.day >= add(today(), n.official ? -120 : -45)) : [];
 const judge = (h, k, start) => {
   const end = start + total(h), w = Outside.during(F, h.area, k, start, end), s = sun(k), left = s.down - end, say = []; let v = 0;
   const worse = (n, t, first) => { v = Math.max(v, n); first ? say.unshift(t) : say.push(t); };
@@ -216,7 +216,7 @@ const show = () => {
   const j = judge(h, S.day, S.start); $('say').replaceChildren(make('b', '', j.v < 0 ? 'No verdict yet.' : WORD[j.v] + '.'), ' ' + j.say + (j.w ? ' ' + weather(j.w) : ''));
   const t = j.v > 0 && S.day >= today() ? better(h, S.day, S.start) : null; $('sooner').hidden = t === null; if (t !== null) { $('sooner').textContent = 'Good to go if you start at ' + hm(t); $('sooner').onclick = () => { touched = true; setStart(t); }; }
   const list2 = notes(h); $('note').hidden = !list2.length;
-  $('note').replaceChildren(...list2.slice(0, 5).map((n) => { const li = make('li'), m = n.hikes[h.id]; li.append(make('b', '', n.official ? 'Official notice, ' : 'In the news, '), nice(n.day) + ': ' + n.title + (/[.!?]$/.test(n.title) ? ' ' : '. ') + (n.official ? n.everywhere ? 'It couldn’t be matched to a walk, so read it before a coast walk. ' : 'The area is ' + (m ? m + ' m from' : 'on') + ' this route. ' : '')); if (n.url) li.append(out(n.url)); return li; }));
+  $('note').replaceChildren(...list2.slice(0, 5).map((n) => { const li = make('li'), m = n.hikes[h.id]; li.append(make('b', '', n.official ? 'Official notice, ' : 'In the news, '), nice(n.day) + ': ' + n.title + (/[.!?]$/.test(n.title) ? ' ' : '. ') + (n.official ? 'The area is ' + (m ? m + ' m from' : 'on') + ' this route. ' : '')); if (n.url) li.append(out(n.url)); return li; }));
   const same = PLAN && PLAN.hike === h.id && PLAN.day === S.day && PLAN.start === S.start; $('take').disabled = !!same; $('take').textContent = same ? 'This is the plan' : PLAN && PLAN.hike === h.id && PLAN.day >= today() ? 'Update the plan to ' + nice(S.day) + ', ' + hm(S.start) : 'Make this the plan';
   const soon = S.day === today(); $('take').className = soon && same ? '' : 'main'; $('follow').className = soon && same ? 'main' : '';
 };
@@ -287,7 +287,7 @@ const refresh = async (asked) => {
   say('Checked ' + stamp() + '. ' + (was && is && was.v >= 0 && is.v >= 0 && was.v !== is.v ? 'Changed from ' + WORD[was.v].toLowerCase() + ' to ' + WORD[is.v].toLowerCase() + '. ' : '') + (n.status !== 'fulfilled' ? 'The notices didn’t load.' : !h ? '' : fresh.length ? 'There ' + (fresh.length === 1 ? 'is a notice' : 'are ' + fresh.length + ' notices') + ' about this walk. Open the hike to read ' + (fresh.length === 1 ? 'it.' : 'them.') : 'Nothing new about this walk.'));
 };
 $('fresh').onclick = () => refresh(true);
-const checked = () => { const old = N && Date.now() - N.checked > 4 * 864e5; $('checked').textContent = N ? 'The last check was ' + stamp(N.checked).replace(/^(\d\d:)/, 'today at $1') + (old ? ', which is late, so look yourself before you go' : '') + (N.missing.length ? ', without ' + N.missing.join(' and ') : '') + '.' : ''; };
+const checked = () => { const old = N && Date.now() - N.checked > 4 * 864e5; $('checked').textContent = N ? 'They were last read ' + stamp(N.checked).replace(/^(\d\d:)/, 'today at $1') + (old ? ', which is late, so look yourself before you go' : '') + (N.missing.length ? ', without ' + N.missing.join(' and ') : '') + '.' : ''; if (N && N.looked) $('looked').textContent = nice(N.looked) + ' ' + cut(N.looked)[0]; };
 
 /* ---- lunch: each answer narrows the list ---- */
 let A = {}; const left = () => MEAL.filter((m) => ASK.every((q) => !(q.k in A) || q.ok(m, A[q.k], A))), forHike = () => { const p = coming(); return cur() || p && hikeOf(p.hike); };
