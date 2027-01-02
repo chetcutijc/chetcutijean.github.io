@@ -1,0 +1,15 @@
+# Temporary first look at GitHub's Mac
+name: Hikes app
+on:
+  push:
+    branches: [hikes-iphone]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - run: |
+          sw_vers; xcodebuild -version; xcodebuild -showsdks | grep -i "ios\|simul"; xcrun simctl list runtimes; xcrun simctl list devices available | head -60; swift --version 2>&1 | head -3; df -h / | tail -1; sysctl -n hw.ncpu hw.memsize
+          xcrun simctl help 2>&1 | head -90; xcrun simctl help location; xcrun simctl help privacy
