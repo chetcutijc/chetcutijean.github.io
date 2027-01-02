@@ -105,14 +105,16 @@ final class WalkTests: XCTestCase {
 
     @MainActor private func openSelmun() {
         let area = app.webViews.buttons["Show hikes in Selmun and Xemxija"].firstMatch
-        check(area.waitForExistence(timeout: 60), "the page didn’t load", in: app)
-        sleep(2)
+        check(area.waitForExistence(timeout: 90), "the page didn’t load", in: app)
+        sleep(4)
         if name.contains("PhoneLocked") { photo("1 the start") }
-        area.tap()
         let hike = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Selmun and Mistra'")).firstMatch
-        check(hike.waitForExistence(timeout: 10), "no hikes listed", in: app)
-        hike.tap()
-        check(app.webViews.buttons["Follow the route"].firstMatch.waitForExistence(timeout: 10), "the hike didn’t open", in: app)
+        let follow = app.webViews.buttons["Follow the route"].firstMatch
+        // the first tap can come before a slow simulator has drawn the page
+        for _ in 1...4 where !hike.exists && area.exists { area.tap(); _ = hike.waitForExistence(timeout: 8) }
+        check(hike.exists, "no hikes listed", in: app)
+        for _ in 1...3 where !follow.exists && hike.exists { hike.tap(); _ = follow.waitForExistence(timeout: 8) }
+        check(follow.exists, "the hike didn’t open", in: app)
         sleep(1)
     }
 

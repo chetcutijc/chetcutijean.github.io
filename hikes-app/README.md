@@ -22,7 +22,7 @@ It isn't in the App Store, and nobody has run it on a real iPhone yet.
 
 There is one copy of the routes, the map, the screens and the route logic, in `../hikes`. Change them there, and the next build of the iPhone app has them. Unlike the web app, an installed iPhone app only changes when it's updated.
 
-If no good position comes for 10 minutes, a notification says so, because without one it can't warn you. That also covers iOS closing the app in your pocket. If you go home without stopping, the GPS switches itself off once you're more than 2 km from the route, or after 12 hours. If iOS closes the app in the middle of a walk, it offers to carry on when you open it.
+If no good position comes for 10 minutes, a notification says so, because without one it can't warn you. That also covers iOS closing the app in your pocket. If you go home without stopping, the GPS switches itself off once you're more than 2 km from the route, after 12 hours, or after 4 if you never got to the route. If iOS closes the app in the middle of a walk, it offers to carry on when you open it.
 
 ## What leaves the phone
 

@@ -149,15 +149,17 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         alerts.expectMore(within: patience)
     }
 
-    /// Saves the battery if you went home without stopping: you are well away from the route, or it has been on all day.
+    /// Saves the battery if you forgot to stop: you've gone well away from the route, it has been on all day, or you
+    /// never got to the route.
     private func rest() {
         guard !resting, UIApplication.shared.applicationState == .background, let v = trail?.view, v.phase != "done" else { return }
-        guard (v.phase == "off" && v.off > 2000) || begun.timeIntervalSinceNow < -12 * 3600 else { return }
+        let far = v.phase == "off" && v.off > 2000, hours = ["wait", "before"].contains(v.phase) ? 4.0 : 12
+        guard far || begun.timeIntervalSinceNow < -hours * 3600 else { return }
         resting = true
         Diary.add("stopped by itself")
         gps.stopUpdatingLocation()
         alerts.expectNothing()
-        alerts.send(.quiet, "Stopped following", v.phase == "off" ? "You’re \(Words.far(v.off)) from the route. Open the app to save the walk or carry on." : "It has been on for 12 hours. Open the app to save the walk or carry on.")
+        alerts.send(.quiet, "Stopped following", (far ? "You’re \(Words.far(v.off)) from the route." : "It has been on for \(Int(hours)) hours.") + " Open the app to carry on or stop.")
     }
 
     private func alert(_ event: Trail.Event, _ view: Trail.View?) {
