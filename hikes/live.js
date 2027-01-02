@@ -9,7 +9,7 @@ const Live = (() => {
   const $ = (id) => document.getElementById(id);
   const phone = window.Phone && window.Phone.follow ? window.Phone : null;
   let app = null, map = null, hike = null, trail = null, s = null, v = null;
-  let watch = null, lock = null, tick = null, sound = true, audio = null, lost = false, refused = false, asking = false, heading = null, saved = 0, bell = null, awake = true;
+  let watch = null, lock = null, tick = null, sound = true, audio = null, lost = false, refused = false, mute = false, asking = false, heading = null, saved = 0, bell = null, awake = true;
 
   /* words */
   const far = (m) => m >= 950 ? (m / 1000).toFixed(1) + ' km' : Math.max(10, m < 300 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50) + ' m';
@@ -19,7 +19,7 @@ const Live = (() => {
 
   const headline = () => {
     if (asking) return ['Stop following?', v.walked > 100 ? 'You’ve walked ' + far(v.walked) + ' of it.' : 'The map closes and the alerts stop.'];
-    if (refused) return ['Location is off', phone ? 'Turn it on in Settings, Malta Hikes, Location. The map still works.' : 'Allow it for this site, then open the map again. On an iPhone that’s Settings, Privacy & Security, Location Services, Safari Websites.'];
+    if (refused) return ['Location is off', phone ? 'Turn it on for Malta Hikes in Settings. The map still works.' : 'Allow it for this site, then open the map again. On an iPhone that’s Settings, Privacy & Security, Location Services, Safari Websites.'];
     if (v.phase === 'done') return ['That’s the walk done', far(v.walked) + ' in ' + app.span(took()) + '.'];
     if (v.phase === 'wait') return ['Looking for you', lost ? 'No GPS yet. It comes quicker out in the open.' : 'This can take a minute.'];
     const weak = lost ? 'No GPS for ' + long((Date.now() - v.fix.t) / 60000) + '. ' : v.weak ? 'Weak GPS, so this may be out. ' : '';
@@ -47,9 +47,9 @@ const Live = (() => {
     const make = (t, go, main) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (main) b.className = 'main'; b.onclick = go; return b; };
     const list = asking ? [make('Keep going', () => ask(false), true), ...(v.walked > 800 ? [make('Stop and save', () => close(true))] : []), make('Stop', () => close(false))]
       : v.phase === 'done' ? [make('Save the walk', () => close(true), true), make('Keep going', again), make('Close', () => close(false))]
-        : [make('Stop', () => v.at === null && !v.walked ? close(false) : ask(true)), make(sound ? 'Sound on' : 'Sound off', () => { sound = !sound; if (phone) phone.sound(sound); if (sound) beep('back'); keys(); }), make('Help', help)];
+        : [...(phone && phone.settings && (refused || mute) ? [make('Settings', phone.settings, true)] : []), make('Stop', () => v.at === null && !v.walked ? close(false) : ask(true)), make(sound ? 'Sound on' : 'Sound off', () => { sound = !sound; if (phone) phone.sound(sound); if (sound) beep('back'); keys(); }), make('Help', help)];
     $('keys').replaceChildren(...list);
-    $('ltip').textContent = asking || v.phase === 'done' ? '' : phone ? 'You can lock the phone. It buzzes if you leave the route.' : awake ? 'Keep this screen open. If the phone locks, following stops until you open it again.' : 'This phone won’t let a page keep the screen on, so set Auto-Lock to Never while you walk.';
+    $('ltip').textContent = asking || v.phase === 'done' ? '' : phone ? refused ? '' : mute ? 'Notifications are off, so it can’t warn you with the phone locked. Turn them on for Malta Hikes in Settings.' : 'You can lock the phone. It buzzes if you leave the route.' : awake ? 'Keep this screen open. If the phone locks, following stops until you open it again.' : 'This phone won’t let a page keep the screen on, so set Auto-Lock to Never while you walk.';
   };
   const ask = (on) => { asking = on; paint(); keys(); };
   const again = () => { Trail.resume(s); if (phone) phone.resume(); paint(); keys(); keep(true); };
@@ -94,14 +94,15 @@ const Live = (() => {
     watch = navigator.geolocation.watchPosition((p) => { refused = false; feed({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: p.timestamp || Date.now() }, p.coords.speed > 0.5 ? p.coords.heading : null); },
       (e) => { if (e.code === 1) { refused = true; paint(); keys(); } }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 60000 });
   };
+  const start = (from) => { if (!phone) { listen(); return; } phone.follow(hike, from, sound).then(() => { if (refused) { refused = false; paint(); keys(); } }, () => { refused = true; paint(); keys(); }); };
   const stayOn = async () => { if (phone) return; try { lock = await navigator.wakeLock.request('screen'); awake = true; } catch { if (!document.hidden) awake = false; } if (hike) keys(); };
   const keep = (sure) => { if (hike && (sure || Date.now() - saved > 10000)) { saved = Date.now(); app.store.set('live', { hike: hike.id, day: app.today(), sound, state: s }); } };
-  const seen = () => { if (!hike) return; if (document.hidden) keep(true); else { stayOn(); if (!phone) listen(); paint(); } };
+  const seen = () => { if (!hike) return; if (document.hidden) keep(true); else { stayOn(); if (!phone || refused) start(s); paint(); } };
   const leave = () => { if (!hike) return; history.pushState({ live: 1 }, ''); if (v.phase !== 'done') ask(true); };   // a swipe back shouldn't end a walk
 
   const open = async (h, from) => {
     hike = h; trail = Trail.lay(h); s = from ? from.state : Trail.begin(Date.now()); sound = from ? from.sound !== false : sound;
-    lost = refused = asking = false; heading = null; v = Trail.view(trail, s);
+    lost = refused = mute = asking = false; heading = null; v = Trail.view(trail, s);
     if (!phone) try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { audio = null; }
     document.body.classList.add('walking'); document.querySelector('main').inert = true; $('live').hidden = false; $('bell').hidden = $('sos').hidden = true;
     map ||= Chart.on($('chart'), () => paint()); history.pushState({ live: 1 }, '');
@@ -109,7 +110,7 @@ const Live = (() => {
     addEventListener('popstate', leave); document.addEventListener('visibilitychange', seen); addEventListener('pagehide', seen);
     const opened = Date.now();
     tick = setInterval(() => { const quiet = Date.now() - Math.max(s.fix ? s.fix.t : 0, opened); lost = quiet > 45000 && v.phase !== 'done'; if (!document.hidden) paint(); }, 5000);
-    keep(true); stayOn(); if (phone) phone.follow(h, from ? s : null, sound).catch(() => { refused = true; paint(); }); else listen();
+    keep(true); stayOn(); start(from ? s : null);
   };
   const close = (log) => {
     if (log) app.walked({ hike: hike.id, day: app.dayOf(s.started), km: Math.round(s.walked / 100) / 10, mins: Math.round(took()) });
@@ -122,9 +123,9 @@ const Live = (() => {
   const setup = (given) => {
     app = given; $('aim').onclick = () => { map.aim(map.mode() === 'me' ? 'all' : 'me'); paint(); }; $('bx').onclick = () => { $('bell').hidden = true; }; $('sosx').onclick = () => { $('sos').hidden = true; };
     // the iPhone app reports each step here
-    if (phone) addEventListener('phone', (e) => { if (!hike) return; const d = e.detail; if (d.refused) { refused = true; paint(); keys(); return; } refused = false; lost = false; s = d.state; heading = d.heading; paint(); react(d.events || []); keep(false); });
+    if (phone) addEventListener('phone', (e) => { if (!hike) return; const d = e.detail; if (d.refused) { refused = true; paint(); keys(); return; } const was = [refused, mute, v.phase].join(); refused = lost = false; mute = d.mute === true; s = d.state; heading = d.heading; paint(); react(d.events || []); if (was !== [refused, mute, v.phase].join()) keys(); keep(false); });
   };
-  const going = () => { const l = app.store.get('live'); return l && l.state && Date.now() - (l.state.fix ? l.state.fix.t : l.state.started) < 8 * 36e5 && l.state.phase !== 'done' ? l : null; };
+  const going = () => { const l = app.store.get('live'); return l && l.state && Date.now() - (l.state.fix ? l.state.fix.t : l.state.started) < 8 * 36e5 ? l : null; };   // a finished one still needs saving
 
   return { setup, open, going, far, get on() { return !!hike; } };
 })();

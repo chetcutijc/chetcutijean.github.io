@@ -1,15 +1,53 @@
-# Temporary first look at GitHub's Mac
+# Builds the iPhone app in hikes-app/ and tries it on a simulated iPhone: a walk with the phone
+# locked, leaving the route, and sharing a route. The screenshots are kept for a week.
 name: Hikes app
+
 on:
   push:
     branches: [hikes-iphone]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: hikes-app-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  look:
+  test:
     runs-on: xcode-27
-    timeout-minutes: 15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: hikes-app
     steps:
-      - run: |
-          sw_vers; xcodebuild -version; xcodebuild -showsdks | grep -i "ios\|simul"; xcrun simctl list runtimes; xcrun simctl list devices available | head -60; swift --version 2>&1 | head -3; df -h / | tail -1; sysctl -n hw.ncpu hw.memsize
-          xcrun simctl help 2>&1 | head -90; xcrun simctl help location; xcrun simctl help privacy
+      - uses: actions/checkout@v5
+      - name: Start a simulated iPhone
+        run: |
+          PHONE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']; runs = sorted((k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k])), key=lambda k: [int(n) for n in k.split('iOS-')[1].split('-')[:2]])
+          phones = [x for x in d[runs[-1]] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']] or [x for x in d[runs[-1]] if x['name'].startswith('iPhone')]
+          print(phones[0]['udid'])")
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$PHONE"
+          xcrun simctl list devices booted
+      - name: Build for a real iPhone
+        run: xcodebuild build -quiet -project MaltaHikes.xcodeproj -scheme MaltaHikes -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Build the tests
+        run: xcodebuild build-for-testing -quiet -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build
+      - name: Run the tests
+        run: |
+          xcrun simctl bootstatus "$PHONE" -b > /dev/null
+          xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO 2>&1 | grep -v "^    t = \|IDETestOperationsObserverDebug\|^$" | tail -400
+      - name: Keep the screenshots
+        if: always()
+        run: if [ -d results.xcresult ]; then xcrun xcresulttool export attachments --path results.xcresult --output-path shots; ls shots | wc -l; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: hikes-app/shots
+          retention-days: 7
+          if-no-files-found: ignore
