@@ -115,12 +115,12 @@ final class WalkTests: XCTestCase {
         check(area.waitForExistence(timeout: 90), "the page didn’t load", in: app)
         sleep(4)
         let hike = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Selmun and Mistra'")).firstMatch
-        let follow = app.webViews.buttons["Follow the route"].firstMatch
+        let opened = app.webViews.links["Add to Garmin"].firstMatch
         // the first tap can come before a slow simulator has drawn the page
         for _ in 1...4 where !hike.exists && area.exists { area.tap(); _ = hike.waitForExistence(timeout: 8) }
         check(hike.exists, "no hikes listed", in: app)
-        for _ in 1...3 where !follow.exists && hike.exists { hike.tap(); _ = follow.waitForExistence(timeout: 8) }
-        check(follow.exists, "the hike didn’t open", in: app)
+        for _ in 1...3 where !opened.exists && hike.exists { hike.tap(); _ = opened.waitForExistence(timeout: 8) }
+        check(opened.exists, "the hike didn’t open", in: app)
         sleep(1)
     }
 
