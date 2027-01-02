@@ -1,11 +1,7 @@
 import AudioToolbox
 import AVFoundation
-import os
 import UIKit
 import UserNotifications
-
-/// What happened, for Console on a Mac. Never where you are.
-nonisolated let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "walk")
 
 /// Gets your attention: a tone and a buzz with the app on screen, a notification with the phone locked.
 final class Alerts {
@@ -63,8 +59,9 @@ final class Alerts {
         note.interruptionLevel = tone == .off || tone == .risk ? .timeSensitive : .active
         let trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: trigger == nil ? Self.latest : Self.lost, content: note, trigger: trigger)) { error in
-            if let error { log.error("no notification: \(error.localizedDescription)") } else if trigger == nil { log.notice("notification sent") }
+            if let error { Diary.add("couldn’t notify: \(error.localizedDescription)") }
         }
+        if trigger == nil { Diary.add("notified: \(title)") }
     }
 
     func clear() { UNUserNotificationCenter.current().removeAllDeliveredNotifications() }

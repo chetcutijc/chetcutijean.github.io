@@ -39,9 +39,9 @@ jobs:
           xcrun simctl bootstatus "$PHONE" -b > /dev/null
           set -o pipefail
           xcodebuild test-without-building -project MaltaHikes.xcodeproj -scheme MaltaHikes -destination "id=$PHONE" -derivedDataPath build -resultBundlePath results.xcresult -parallel-testing-enabled NO -only-testing:UITests/WalkTests/testAWalkWithThePhoneLocked 2>&1 | grep -v "^    t = \|xcodebuild\[\|XC_kAXXC\|Automation type mismatch\|^}$\|^$"
-      - name: Show the app's log
-        if: failure()
-        run: xcrun simctl spawn "$PHONE" log show --last 20m --style compact --predicate 'subsystem == "io.github.chetcutijc.maltahikes" OR (process == "MaltaHikes" AND messageType >= 16)' | tail -80
+      - name: Show what the app did
+        if: always()
+        run: cat "$(xcrun simctl get_app_container "$PHONE" io.github.chetcutijc.maltahikes data)/Documents/diary.txt" || true
       - name: Keep the screenshots
         if: always()
         run: if [ -d results.xcresult ]; then xcrun xcresulttool export attachments --path results.xcresult --output-path shots; ls shots | wc -l; fi

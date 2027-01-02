@@ -33,7 +33,7 @@ final class WalkTests: XCTestCase {
         lock()
         for m in stride(from: 841.0, through: 1061, by: 11) { at(route.spot(m)) }
         notification("Rdum il-Bies")
-        for d in stride(from: 11.0, through: 143, by: 11) { at(route.spot(1061, aside: d)) }
+        for d in stride(from: 11.0, through: 220, by: 11) { at(route.spot(1061, aside: d)) }
         notification("You’ve left the route")
         photo("5 locked, off the route")
 
@@ -41,7 +41,7 @@ final class WalkTests: XCTestCase {
         open("You’ve left the route")
         heading("You’ve left the route")
         photo("6 off the route")
-        for d in stride(from: 132.0, through: 0, by: -11) { at(route.spot(1061, aside: d)) }
+        for d in stride(from: 209.0, through: 0, by: -11) { at(route.spot(1061, aside: d)) }
         for m in stride(from: 1072.0, through: 1105, by: 11) { at(route.spot(m)) }
         heading("to Blata l-Bajda")
         photo("7 back on the route")

@@ -53,7 +53,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         save()
         start()
         await alerts.prepare()
-        log.notice("following, notifications \(self.alerts.allowed ? "on" : "off", privacy: .public)")
+        Diary.add("following, with notifications \(alerts.allowed ? "on" : "off")")
         push()
     }
 
@@ -131,7 +131,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
             for event in trail.step(fix) {
                 happened = true
                 news.append((.now, event))
-                log.notice("\(event.kind, privacy: .public), app state \(UIApplication.shared.applicationState.rawValue)")
+                Diary.add("\(event.kind)\(UIApplication.shared.applicationState == .active ? "" : ", not on screen")")
                 alert(event, trail.view)
                 if event.kind == "done" { gps.stopUpdatingLocation() }
             }
@@ -147,7 +147,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         guard !resting, UIApplication.shared.applicationState == .background, let v = trail?.view, v.phase != "done" else { return }
         guard (v.phase == "off" && v.off > 2000) || begun.timeIntervalSinceNow < -12 * 3600 else { return }
         resting = true
-        log.notice("stopped by itself")
+        Diary.add("stopped by itself")
         gps.stopUpdatingLocation()
         alerts.expectNothing()
         alerts.send(.quiet, "Stopped following", v.phase == "off" ? "You’re \(Words.far(v.off)) from the route. Open the app to save the walk or carry on." : "It has been on for 12 hours. Open the app to save the walk or carry on.")
