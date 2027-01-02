@@ -18,6 +18,8 @@ final class Walk: NSObject, CLLocationManagerDelegate {
     private var news: [(at: Date, event: Trail.Event)] = []
     private var heading: Double?, last = Date.distantPast, saved = Date.distantPast
     private var resting = false              // GPS is off to save the battery, until the app is opened
+    private var sure = Date.distantPast      // when the alarm for lost GPS was last put off
+    private var patience: TimeInterval = 600
 
     var going: Bool { trail != nil }
 
@@ -30,6 +32,9 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         gps.activityType = .fitness
         gps.pausesLocationUpdatesAutomatically = false
         gps.showsBackgroundLocationIndicator = true
+        #if DEBUG
+        if let text = ProcessInfo.processInfo.environment["PATIENCE"], let seconds = TimeInterval(text) { patience = seconds }      // for the tests
+        #endif
     }
 
     // MARK: asked for by the web app
@@ -43,7 +48,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         let mine = turn, next = try Trail(hike: hike, state: state)
         guard await allowed() else { throw Refused.location }
         guard mine == turn else { return }
-        (trail, self.hike, begun, resting, news, last) = (next, id, .now, false, [], .distantPast)
+        (trail, self.hike, begun, resting, news, last, sure) = (next, id, .now, false, [], .distantPast, .distantPast)
         day = Self.calendar.string(from: .now)
         save()
         start()
@@ -61,6 +66,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         trail = nil
         gps.stopUpdatingLocation()
         gps.allowsBackgroundLocationUpdates = false
+        alerts.expectNothing()
         alerts.clear()
     }
 
@@ -127,6 +133,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
                 alert(event, trail.view)
                 if event.kind == "done" { gps.stopUpdatingLocation() }
             }
+            if trail.view?.phase == "done" { alerts.expectNothing() } else if fix.horizontalAccuracy <= 65, sure.timeIntervalSinceNow < -min(30, patience / 4) { sure = .now; alerts.expectMore(within: patience) }
         }
         if happened || saved.timeIntervalSinceNow < -10 { save() }
         rest()
@@ -139,6 +146,7 @@ final class Walk: NSObject, CLLocationManagerDelegate {
         guard (v.phase == "off" && v.off > 2000) || begun.timeIntervalSinceNow < -12 * 3600 else { return }
         resting = true
         gps.stopUpdatingLocation()
+        alerts.expectNothing()
         alerts.send(.quiet, "Stopped following", v.phase == "off" ? "You’re \(Words.far(v.off)) from the route. Open the app to save the walk or carry on." : "It has been on for 12 hours. Open the app to save the walk or carry on.")
     }
 

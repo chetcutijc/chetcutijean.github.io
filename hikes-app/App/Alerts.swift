@@ -10,11 +10,18 @@ final class Alerts {
 
     var sound = true
     private(set) var allowed = true
+    private var asking: Task<Bool, Never>?
     private var player: AVAudioPlayer?
 
-    /// Asks to send notifications, the first time only.
+    /// Asks to send notifications, the first time only. The question waits for the one about location to close.
     func prepare() async {
-        allowed = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        let question = asking ?? Task {
+            while UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .milliseconds(250)) }
+            return (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        }
+        asking = question
+        allowed = await question.value
+        asking = nil
     }
 
     func play(_ tone: Tone) {
@@ -33,13 +40,27 @@ final class Alerts {
     }
 
     func send(_ tone: Tone, _ title: String, _ body: String) {
+        clear()      // what it said before is out of date
+        add(tone, title, body)
+    }
+
+    /// Set again at every good position, so it only goes off when they stop coming: there's no GPS, or iOS closed the app.
+    func expectMore(within seconds: TimeInterval) {
+        add(.risk, "Not sure where you are", "No good position for \(Int((seconds / 60).rounded(.up))) minutes, so it can’t warn you if you leave the route. Open the app to check.", after: seconds)
+    }
+
+    func expectNothing() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.lost]) }
+
+    private static let lost = "lost"
+
+    private func add(_ tone: Tone, _ title: String, _ body: String, after seconds: TimeInterval? = nil) {
         let note = UNMutableNotificationContent()
         note.title = title
         note.body = body
         note.sound = UNNotificationSound(named: UNNotificationSoundName((sound ? tone : .quiet).rawValue + ".wav"))
         note.interruptionLevel = tone == .off || tone == .risk ? .timeSensitive : .active
-        clear()      // what it said before is out of date
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: note, trigger: nil))
+        let trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: trigger == nil ? UUID().uuidString : Self.lost, content: note, trigger: trigger))
     }
 
     func clear() { UNUserNotificationCenter.current().removeAllDeliveredNotifications() }

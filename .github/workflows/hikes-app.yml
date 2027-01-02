@@ -18,6 +18,10 @@ jobs:
   test:
     runs-on: xcode-27
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3]
     defaults:
       run:
         working-directory: hikes-app
@@ -59,7 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.try }}
           path: hikes-app/shots
           retention-days: 7
           if-no-files-found: ignore

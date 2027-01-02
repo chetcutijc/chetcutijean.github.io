@@ -19,7 +19,9 @@ final class WalkTests: XCTestCase {
         check(home.buttons["Allow While Using App"].firstMatch.waitForExistence(timeout: 20), "no question about location", in: home)
         photo("3 location")
         home.buttons["Allow While Using App"].firstMatch.tap()
-        check(home.buttons["Allow"].firstMatch.waitForExistence(timeout: 20), "no question about notifications", in: home)
+        let asked = Date.now
+        check(home.buttons["Allow"].firstMatch.waitForExistence(timeout: 90), "no question about notifications", in: home)
+        print("TOOK", Date.now.timeIntervalSince(asked), "s to ask about notifications")
         home.buttons["Allow"].firstMatch.tap()
 
         // on screen
@@ -44,21 +46,26 @@ final class WalkTests: XCTestCase {
         heading("to Blata l-Bajda")
         photo("7 back on the route")
 
-        // closed in the middle of a walk, then opened again
+        // closed in the middle of a walk: it says so, and carries on when opened again
+        let impatient = app
+        impatient.launchEnvironment["PATIENCE"] = "20"
+        impatient.terminate()
+        impatient.launch()
+        carryOn()
+        for m in stride(from: 1105.0, through: 1138, by: 11) { at(route.spot(m)) }
         app.terminate()
+        notification("Not sure where you are", within: 60)
+        photo("8 closed")
         app.launch()
-        let carryOn = app.webViews.buttons["Carry on with the walk"].firstMatch
-        check(carryOn.waitForExistence(timeout: 20), "the walk was lost", in: app)
-        photo("8 opened again")
-        carryOn.tap()
-        for m in stride(from: 1116.0, through: 1160, by: 11) { at(route.spot(m)) }
+        carryOn(photo: "9 opened again")
+        for m in stride(from: 1138.0, through: 1160, by: 11) { at(route.spot(m)) }
         heading("to Blata l-Bajda")
 
         // driven away without stopping
         lock()
-        for d in [0.0, 5, 10, 15, 20, 25] { at(route.spot(1160, aside: -3000 - d)) }
+        for d in stride(from: 0.0, through: 80, by: 5) { at(route.spot(1160, aside: -3000 - d)) }
         notification("Stopped following")
-        photo("9 stopped by itself")
+        photo("10 stopped by itself")
         open("Stopped following")
         heading("You’ve left the route")
         stop()
@@ -71,7 +78,7 @@ final class WalkTests: XCTestCase {
         app.webViews.links["Add to Garmin"].firstMatch.tap()
         let save = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch
         check(save.waitForExistence(timeout: 20), "no share sheet", in: app)
-        photo("10 share")
+        photo("11 share")
     }
 
     @MainActor func testCLocationOff() throws {
@@ -85,7 +92,7 @@ final class WalkTests: XCTestCase {
         home.buttons["Don’t Allow"].firstMatch.tap()
         heading("Location is off")
         XCTAssertTrue(app.webViews.buttons["Settings"].firstMatch.exists)
-        photo("11 location off")
+        photo("12 location off")
         stop()
     }
 
@@ -102,6 +109,13 @@ final class WalkTests: XCTestCase {
         hike.tap()
         check(app.webViews.buttons["Follow the route"].firstMatch.waitForExistence(timeout: 10), "the hike didn’t open", in: app)
         sleep(1)
+    }
+
+    @MainActor private func carryOn(photo name: String? = nil) {
+        let button = app.webViews.buttons["Carry on with the walk"].firstMatch
+        check(button.waitForExistence(timeout: 20), "the walk was lost", in: app)
+        if let name { photo(name) }
+        button.tap()
     }
 
     @MainActor private func stop() {
@@ -121,9 +135,9 @@ final class WalkTests: XCTestCase {
         check(text.waitForExistence(timeout: 20), "the screen doesn’t say “\(words)”", in: app, line: line)
     }
 
-    @MainActor private func notification(_ words: String, line: UInt = #line) {
+    @MainActor private func notification(_ words: String, within seconds: TimeInterval = 20, line: UInt = #line) {
         let text = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        check(text.waitForExistence(timeout: 20), "no notification says “\(words)”", in: home, line: line)
+        check(text.waitForExistence(timeout: seconds), "no notification says “\(words)”", in: home, line: line)
     }
 
     @MainActor private func check(_ fine: Bool, _ problem: String, in place: XCUIApplication, line: UInt = #line) {
