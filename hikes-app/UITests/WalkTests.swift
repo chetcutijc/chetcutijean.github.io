@@ -35,8 +35,8 @@ final class WalkTests: XCTestCase {
         notification("You’ve left the route")
         photo("5 locked, off the route")
 
-        // back on screen, and back to the route
-        unlock()
+        // opened from the notification, and back to the route
+        open("You’ve left the route")
         heading("You’ve left the route")
         photo("6 off the route")
         for d in stride(from: 132.0, through: 0, by: -11) { at(route.spot(1061, aside: d)) }
@@ -59,7 +59,7 @@ final class WalkTests: XCTestCase {
         for d in [0.0, 5, 10, 15, 20, 25] { at(route.spot(1160, aside: -3000 - d)) }
         notification("Stopped following")
         photo("9 stopped by itself")
-        unlock()
+        open("Stopped following")
         heading("You’ve left the route")
         stop()
     }
@@ -137,11 +137,12 @@ final class WalkTests: XCTestCase {
         sleep(2)
     }
 
-    @MainActor private func unlock() {
+    /// Wakes the phone and taps the notification, which unlocks it and opens the app.
+    @MainActor private func open(_ words: String) {
         XCUIDevice.shared.press(.home)
-        sleep(1)
-        app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the app didn’t come back")
+        sleep(2)
+        home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.tap()
+        check(app.wait(for: .runningForeground, timeout: 20), "the notification didn’t open the app", in: home)
     }
 
     @MainActor private func photo(_ name: String) {
