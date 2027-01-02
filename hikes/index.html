@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://chetcutijc.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b6580" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#052733" media="(prefers-color-scheme: dark)">
+<meta name="description" content="49 walks in Malta, Gozo and Comino, with the weather for the hours you walk, a live map and a lunch picker.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Malta Hikes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>Malta Hikes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="../lib/overpass-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="route.js" defer></script>
+<script src="outside.js" defer></script>
+<script src="data.js" defer></script>
+<script src="chart.js" defer></script>
+<script src="live.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+<header class="pad">
+  <div class="top"><a id="projects" href="../" hidden>← Projects</a><h1>Malta hikes</h1><p id="count"></p></div>
+  <div class="days" role="group" aria-label="Day of the hike"><button id="d0" type="button"></button><button id="d1" type="button"></button><input id="day" type="date" aria-label="Pick another day"></div>
+  <p id="wx" aria-live="polite">Loading the forecast…</p>
+</header>
+<section id="plan" class="pad" aria-label="The plan">
+  <div class="ph"><h2 id="pn">No plan yet</h2><button id="fresh" type="button">Refresh</button></div>
+  <p id="pw"></p><p id="pv"></p><p id="ps" role="status"></p>
+  <button id="pgo" type="button" hidden>Follow the route</button>
+  <div class="pa"><button id="popen" class="bare" type="button" hidden>Open the hike</button><button id="pfood" class="bare" type="button">Pick a lunch</button></div>
+</section>
+<section id="tip" class="pad" aria-label="Keep it on this phone" hidden><p>To use this without signal, tap Share in Safari, then Add to Home Screen.</p><button id="tipoff" class="bare" type="button">Got it</button></section>
+
+<div class="stage">
+<section id="map" class="z0" aria-label="Map of the hikes">
+  <svg id="svg" aria-hidden="true"><g id="g"><path class="far"/><path class="shore"/><path class="shade"/><path class="land"/><path class="case"/></g></svg>
+  <div id="pins"></div><i id="me"></i>
+  <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  <button id="out" type="button" hidden></button>
+</section>
+<section id="list" class="pad" aria-label="Areas and hikes"><div class="lh"><h2 id="lt"></h2><button id="up0" class="bare" type="button" hidden>All areas</button></div><div id="rows"></div></section>
+<article id="hike" class="pad" hidden>
+  <div><h2 id="name"></h2><p id="why"></p></div>
+  <p id="say"></p>
+  <button id="sooner" type="button" hidden></button>
+  <ul id="note" hidden></ul>
+  <p id="warn" hidden></p>
+  <div class="when"><button id="less" type="button" aria-label="Start 15 minutes earlier">−</button><p><b id="t0"></b><small>start</small></p><button id="more" type="button" aria-label="Start 15 minutes later">+</button><p><b id="t1"></b><small>back</small></p></div>
+  <input id="start" class="sr" type="range" step="15" aria-label="Start time">
+  <div id="sky"><span id="up"></span><span id="down"></span><div id="drops" aria-hidden="true"></div><div id="walk"><i id="eat"></i></div><div id="guns"></div></div>
+  <div id="hours" aria-hidden="true"></div>
+  <p id="light"></p>
+  <div class="act"><button id="take" type="button"></button><button id="follow" type="button">Follow the route</button></div>
+  <ol id="stops"></ol>
+  <div id="hills"></div>
+  <dl id="facts"></dl>
+  <div class="act"><a id="gpx" target="_blank" rel="noopener">Add to Garmin</a><button id="did" type="button"></button><p id="gpxtip"></p></div>
+  <ul id="log"></ul>
+</article>
+</div>
+
+<section id="food" class="pad" aria-label="Lunch">
+  <div class="lh"><h2>Lunch</h2><p id="left" aria-live="polite"></p><button id="again" class="bare" type="button" hidden>Start again</button></div>
+  <div id="so" role="group" aria-label="Your answers"></div>
+  <div id="ask"><h3 id="q"></h3><p id="hint" hidden></p><div id="opts"></div></div>
+  <ul id="meals"></ul>
+</section>
+<section id="bag" class="pad" aria-label="Bag">
+  <div class="lh"><h2>Bag</h2><button id="clear" class="bare" type="button" hidden>Untick all</button></div>
+  <p id="bagfor"></p>
+  <ul id="pack"></ul>
+</section>
+
+<footer class="pad">
+  <p id="msg" role="status"></p>
+  <p>These are 49 walks. Some follow the country walks that Visit Malta and Visit Gozo publish, and the rest are joined up from paths on OpenStreetMap as mapped in March 2026. Town trails are left out, and so is any path that leads nowhere. Nobody has walked these exact lines to check them, so trust the ground and any sign over this page. Times and climbs are estimates, before a 45-minute lunch.</p>
+  <p>Falling-rock areas come from Transport Malta’s <a href="https://www.transport.gov.mt/include/filestreaming.asp?fileid=11960" target="_blank" rel="noopener">notice 205 of 2026</a> and <a href="https://www.transport.gov.mt/include/filestreaming.asp?fileid=11987" target="_blank" rel="noopener">notice 213</a>, checked against every track on 1 January 2027. Since then a check runs twice a day for <a href="https://www.transport.gov.mt/maritime/notices-to-mariners/local-notice-to-mariners-2336" target="_blank" rel="noopener">new notices</a> and for headlines in Newsbook and MaltaToday. <span id="checked"></span> It can miss things.</p>
+  <p>Verdicts are a rule of thumb for the hours you walk. A 40% chance of rain or half a millimetre counts as wet, gusts of 50 km/h count against the hike and 75 km/h rules it out, and the finish should beat sunset by 45 minutes. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>.</p>
+  <p>Stove notes are the published barbecue rules. None of them mentions a camp stove, so ring the council if you want certainty. Hunting hours follow <a href="https://birdlifemalta.org/wp-content/uploads/2025/09/EN_huntable_birds_2025.pdf" target="_blank" rel="noopener">BirdLife Malta’s 2025–26 sheet</a>.</p>
+  <p>Stove sources: <a href="https://www.yellow.com.mt/tips/activity/bbq-season-is-here-a-guide-to-malta-s-top-bbq-spots/" target="_blank" rel="noopener">Yellow</a>, <a href="https://www.guidememalta.com/en/get-grilling-here-are-all-the-bbq-friendly-beaches-around-the-maltese-islands" target="_blank" rel="noopener">Guide Me Malta</a>, <a href="https://majjistral.org/?p=3362" target="_blank" rel="noopener">Majjistral Park</a>, <a href="https://visitgozo.com/?p=4950" target="_blank" rel="noopener">Visit Gozo</a>, <a href="https://www.independent.com.mt/articles/2009-07-05/news/mellieha-bans-barbecues-on-sandy-beach-camping-227294/" target="_blank" rel="noopener">The Malta Independent</a>. Closures: <a href="https://newsbook.com.mt/en/no-entry-part-of-imgiebah-bay-closed-due-to-unstable-rocks/" target="_blank" rel="noopener">Mġiebaħ</a>, <a href="https://www.maltatoday.com.mt/news/national/142468/public_works_department_closes_off_st_peters_pool_again_over_cliff_danger" target="_blank" rel="noopener">St Peter’s Pool</a>, <a href="https://www.maltatoday.com.mt/news/national/145578/cave_at_cominos_crystal_lagoon_collapses" target="_blank" rel="noopener">Crystal Lagoon</a>. Paths and coastline © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Heights from the Copernicus surface model by way of <a href="https://mapterhorn.com" target="_blank" rel="noopener">Mapterhorn</a>.</p>
+  <p>Your plan, ticks, walks and position stay on this device. <span id="offline"></span></p>
+</footer>
+</main>
+
+<section id="live" role="dialog" aria-modal="true" aria-label="Live map" hidden>
+  <div id="lt0"><h2 id="lh"></h2><p id="lp"></p></div><p id="aloud" class="sr" role="alert"></p>
+  <div class="chart">
+    <canvas id="chart" aria-label="Map of the route and where you are"></canvas>
+    <div id="bell" role="alert" hidden><p id="bt"></p><button id="bx" class="bare" type="button">OK</button></div>
+    <button id="aim" type="button"></button>
+    <a id="copy" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  </div>
+  <div id="lb">
+    <dl id="nums"><div><dt>Left</dt><dd id="n0"></dd></div><div><dt id="n1t">Back at</dt><dd id="n1"></dd></div><div id="dusk"><dt>Sunset</dt><dd id="n2"></dd></div></dl>
+    <div id="keys"></div>
+    <p id="ltip"></p>
+  </div>
+  <div id="sos" role="dialog" aria-label="Emergency" hidden><h3>In an emergency, call 112</h3><p id="where"></p><div><a href="tel:112">Call 112</a><button id="sosx" type="button">Close</button></div></div>
+</section>
+</body>
+</html>
